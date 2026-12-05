@@ -28,7 +28,7 @@ from billing.fechamento import Repositorio, ServicoFechamento
 from billing.rastreio import Rastreador, Visao
 
 from .auth import Usuario, cadastro_demo
-from .ingestao import LinhaValidada, ler_csv, redigir, validar
+from .ingestao import LinhaDoTempo, LinhaValidada, ler_csv, redigir, validar
 from .loja import Loja
 
 ORIGEM_UPLOAD = "portal_rh"            # FATO: origem que já existe na base do kit para o portal do RH
@@ -204,11 +204,22 @@ class Estado:
         """Só as pessoas que já tiveram evento nos CNPJs da organização. Validar contra a base inteira deixaria
         o RH de um cliente descobrir, pela mensagem de erro, se um pseudônimo existe em outro cliente."""
         cnpjs = set(self.orgs[org_id].cnpjs)
-        b = self.base()
+        b = self.base(incluir_quarentena=True)
         ids = {e.pessoa_id for e in b.eventos if e.cnpj in cnpjs}
         return {p: b.pessoas[p] for p in ids if p in b.pessoas}
 
     # ---------------- ingestão (W1) ----------------
+    def linha_do_tempo(self, org_id: str) -> LinhaDoTempo:
+        """Histórico por data informada, com anulações e incluindo lotes em quarentena (para não deixar o RH
+        mandar de novo o que já está em análise)."""
+        cnpjs = self.orgs[org_id].cnpjs
+        return LinhaDoTempo(self.base(incluir_quarentena=True).eventos_conhecidos(self.agora(), cnpjs,
+                                                                                  aplicar_anulacoes=True))
+
+    def inicio_aberta(self, org_id: str) -> date | None:
+        comps = [prazo(c, self.agora())["competencia"] for c in self.contratos_da_org(org_id)]
+        return date.fromisoformat(f"{min(comps)}-01") if comps else None
+
     def receber_lote(self, u: Usuario, nome: str, conteudo: bytes) -> dict:
         org = self.orgs[u.org_id]
         h = hashlib.sha256(conteudo).hexdigest()
@@ -217,9 +228,8 @@ class Estado:
             return {**self.resumo_lote(ex["id"]), "repetido": True}
         linhas, ignoradas = ler_csv(conteudo)
         agora = self.agora()
-        b = self.base()
-        ativos = b.foto(agora, org.cnpjs, aplicar_anulacoes=True)
-        val = validar(linhas, set(org.cnpjs), self.planos[org.org_id], ativos, self.pessoas_da_org(org.org_id))
+        val = validar(linhas, set(org.cnpjs), self.planos[org.org_id], self.linha_do_tempo(org.org_id),
+                      self.pessoas_da_org(org.org_id), agora.date(), self.inicio_aberta(org.org_id))
         with self.loja.transacao() as con:
             lid = f"LT-{org.org_id.removeprefix('ORG-')}-{con.execute('SELECT COUNT(*) FROM lote').fetchone()[0] + 1:04d}"
             con.execute("INSERT INTO lote (id, org_id, origem, arquivo_nome, arquivo_hash, recebido_em, recebido_por,"
@@ -236,6 +246,7 @@ class Estado:
             self._pontuar(lid)
         out = self.resumo_lote(lid)
         out["colunas_ignoradas"] = ignoradas
+        out["avisos"] = [{"numero": x.numero, "aviso": x.aviso} for x in val if x.aviso]
         return out
 
     def _gravar_linha(self, con, lid: str, lv: LinhaValidada, agora: datetime, u: Usuario, status_ok="aceita") -> None:
@@ -359,12 +370,11 @@ class Estado:
             raise ValueError("pendência já resolvida")
         campos = json.loads(p["campos"])
         org = self.orgs[u.org_id]
-        b = self.base()
         agora = self.agora()
         d = {k: (dados.get(k) or "").strip() for k in ("pessoa_id", "tipo_pessoa", "titular_id", "cnpj",
                                                        "tipo_evento", "plano", "data_informada")}
-        [lv] = validar([d], set(org.cnpjs), self.planos[org.org_id], b.foto(agora, org.cnpjs, aplicar_anulacoes=True),
-                       self.pessoas_da_org(org.org_id))
+        [lv] = validar([d], set(org.cnpjs), self.planos[org.org_id], self.linha_do_tempo(org.org_id),
+                       self.pessoas_da_org(org.org_id), agora.date(), self.inicio_aberta(org.org_id))
         if not lv.ok:
             return {"ok": False, "motivo": lv.motivo, "campo": lv.campo}
         with self.loja.transacao() as con:

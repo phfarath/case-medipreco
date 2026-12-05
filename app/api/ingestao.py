@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Iterable
 
 COLUNAS = ("pessoa_id", "tipo_pessoa", "titular_id", "cnpj", "tipo_evento", "plano", "data_informada")
 OBRIGATORIAS = ("pessoa_id", "tipo_pessoa", "cnpj", "tipo_evento", "plano", "data_informada")
@@ -35,6 +37,7 @@ class LinhaValidada:
     ok: bool
     motivo: str | None = None
     campo: str | None = None
+    aviso: str | None = None         # aceita, mas o RH precisa saber (ex.: cai em competência anterior)
 
 
 @dataclass
@@ -66,26 +69,66 @@ def ler_csv(conteudo: bytes) -> tuple[list[dict[str, str]], list[str]]:
     return linhas, ignoradas
 
 
-def validar(linhas: list[dict[str, str]], cnpjs: set[str], planos: set[str], ativos: dict[tuple[str, str], str],
-            pessoas: dict) -> list[LinhaValidada]:
-    """`ativos`: (pessoa, cnpj) → plano, o estado atual (foto com anulações). `pessoas`: pessoa_id → Pessoa.
-    As linhas são avaliadas em ordem, e uma linha aceita muda o estado para as seguintes (entrada e saída
-    da mesma pessoa no mesmo arquivo funcionam)."""
-    estado = dict(ativos)
+class LinhaDoTempo:
+    """Revisão do D3, ponto 6: o histórico de cada (pessoa, CNPJ) em ordem de DATA INFORMADA.
+
+    Antes validávamos só contra o estado atual (a foto de hoje). Isso aceitava, por exemplo, uma entrada
+    retroativa de 2025 para quem entrou de novo em 2026 sem sair no meio, ou uma saída com data anterior à
+    entrada: o estado de hoje ficava certo e o histórico ficava impossível, e é o histórico que o motor usa para
+    contar cada competência. Agora cada linha é conferida na data que ela informa e contra o que vem depois dela.
+    """
+
+    def __init__(self, eventos: Iterable = ()):
+        self._ev: dict[tuple[str, str], list[tuple[date, int, str, str]]] = defaultdict(list)
+        self._n = 0
+        for e in eventos:
+            self.somar(e.pessoa_id, e.cnpj, e.informado_em, e.tipo, e.plano)
+
+    def somar(self, pessoa: str, cnpj: str, d: date, tipo: str, plano: str) -> None:
+        self._n += 1
+        self._ev[(pessoa, cnpj)].append((d, self._n, tipo, plano))
+        self._ev[(pessoa, cnpj)].sort()
+
+    def plano_em(self, k: tuple[str, str], d: date) -> str | None:
+        plano = None
+        for dd, _, tipo, pl in self._ev.get(k, []):
+            if dd > d:
+                break
+            plano = None if tipo == "saida" else pl
+        return plano
+
+    def depois(self, k: tuple[str, str], d: date) -> tuple[date, str] | None:
+        for dd, _, tipo, _ in self._ev.get(k, []):
+            if dd > d:
+                return dd, tipo
+        return None
+
+    def ultima_entrada(self, k: tuple[str, str]) -> date | None:
+        ds = [dd for dd, _, tipo, _ in self._ev.get(k, []) if tipo == "entrada"]
+        return max(ds) if ds else None
+
+
+def validar(linhas: list[dict[str, str]], cnpjs: set[str], planos: set[str], historico: LinhaDoTempo,
+            pessoas: dict, hoje: date, inicio_aberta: date | None = None) -> list[LinhaValidada]:
+    """`historico`: linha do tempo das pessoas da organização (com anulações). `pessoas`: pessoa_id → Pessoa.
+    `hoje`: data de negócio (data futura é recusada). `inicio_aberta`: 1º dia da competência em aberto; linha
+    aceita com data anterior leva um aviso de retroativo. As linhas são avaliadas em ordem, e uma linha aceita
+    entra na linha do tempo para as seguintes (entrada e saída da mesma pessoa no mesmo arquivo funcionam)."""
     tipos = {p: v.tipo for p, v in pessoas.items()}
     vistos: set[tuple] = set()
     out = []
     for i, d in enumerate(linhas, start=2):
-        motivo, campo = _checar(d, cnpjs, planos, estado, tipos, vistos)
+        motivo, campo = _checar(d, cnpjs, planos, historico, tipos, vistos, hoje)
+        aviso = None
         if motivo is None:
-            k = (d["pessoa_id"], d["cnpj"])
-            if d["tipo_evento"] == "saida":
-                estado.pop(k, None)
-            else:
-                estado[k] = d["plano"]
+            dt = date.fromisoformat(d["data_informada"])
+            historico.somar(d["pessoa_id"], d["cnpj"], dt, d["tipo_evento"], d["plano"])
             tipos.setdefault(d["pessoa_id"], d["tipo_pessoa"])
             vistos.add(_assinatura(d))
-        out.append(LinhaValidada(i, d, motivo is None, motivo, campo))
+            if inicio_aberta and dt < inicio_aberta:
+                aviso = (f"retroativo: {dt:%d/%m/%Y} é anterior à competência em aberto "
+                         f"({inicio_aberta:%m/%Y}); se a competência já foi faturada, vira ajuste")
+        out.append(LinhaValidada(i, d, motivo is None, motivo, campo, aviso))
     return out
 
 
@@ -93,7 +136,7 @@ def _assinatura(d):
     return (d["pessoa_id"], d["cnpj"], d["tipo_evento"], d["plano"], d["data_informada"])
 
 
-def _checar(d, cnpjs, planos, estado, tipos, vistos) -> tuple[str | None, str | None]:
+def _checar(d, cnpjs, planos, hist: LinhaDoTempo, tipos, vistos, hoje: date) -> tuple[str | None, str | None]:
     for c in OBRIGATORIAS:
         if not d[c]:
             return f"campo obrigatório vazio: {c}", c
@@ -107,9 +150,12 @@ def _checar(d, cnpjs, planos, estado, tipos, vistos) -> tuple[str | None, str | 
     if d["plano"] not in planos:
         return f"plano desconhecido para a sua empresa (use: {', '.join(sorted(planos))})", "plano"
     try:
-        date.fromisoformat(d["data_informada"])
+        dt = date.fromisoformat(d["data_informada"])
     except ValueError:
         return "data_informada deve estar no formato AAAA-MM-DD", "data_informada"
+    if dt > hoje:
+        return (f"data_informada {dt:%d/%m/%Y} está no futuro; informe o movimento quando ele acontecer",
+                "data_informada")
     if d["tipo_pessoa"] == "dependente":
         if not d["titular_id"]:
             return "dependente precisa do titular_id", "titular_id"
@@ -123,15 +169,31 @@ def _checar(d, cnpjs, planos, estado, tipos, vistos) -> tuple[str | None, str | 
     if _assinatura(d) in vistos:
         return "linha repetida no arquivo", "pessoa_id"
     k = (d["pessoa_id"], d["cnpj"])
-    if d["tipo_evento"] == "entrada" and k in estado:
-        return "pessoa já está ativa neste CNPJ (para mudar de plano use troca_plano)", "tipo_evento"
-    if d["tipo_evento"] == "saida" and k not in estado:
-        return "saída de quem não está ativo neste CNPJ", "tipo_evento"
+    plano = hist.plano_em(k, dt)
+    seguinte = hist.depois(k, dt)
+    if d["tipo_evento"] == "entrada":
+        if plano is not None:
+            return (f"pessoa já estava ativa neste CNPJ em {dt:%d/%m/%Y} (para mudar de plano use troca_plano)",
+                    "tipo_evento")
+        if seguinte and seguinte[1] in ("entrada", "troca_plano"):
+            return (f"já existe {seguinte[1]} em {seguinte[0]:%d/%m/%Y}, depois desta data, sem saída no meio; "
+                    "informe a saída do período anterior", "data_informada")
+    if d["tipo_evento"] == "saida":
+        if plano is None:
+            ent = hist.ultima_entrada(k)
+            if ent and ent > dt:
+                return f"saída em {dt:%d/%m/%Y} é anterior à entrada em {ent:%d/%m/%Y}", "data_informada"
+            return f"saída de quem não estava ativo neste CNPJ em {dt:%d/%m/%Y}", "tipo_evento"
+        if seguinte and seguinte[1] in ("saida", "troca_plano"):
+            return (f"já existe {seguinte[1]} em {seguinte[0]:%d/%m/%Y}, depois desta data; a linha do tempo "
+                    "ficaria com duas saídas para uma entrada", "data_informada")
     if d["tipo_evento"] == "troca_plano":
-        if k not in estado:
-            return "troca de plano de quem não está ativo neste CNPJ", "tipo_evento"
-        if estado[k] == d["plano"]:
+        if plano is None:
+            return f"troca de plano de quem não estava ativo neste CNPJ em {dt:%d/%m/%Y}", "tipo_evento"
+        if plano == d["plano"]:
             return "troca para o mesmo plano", "plano"
+        if seguinte and seguinte[1] == "entrada":
+            return f"já existe entrada em {seguinte[0]:%d/%m/%Y}, depois desta data", "data_informada"
     return None, None
 
 
