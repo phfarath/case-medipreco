@@ -63,6 +63,14 @@ class Contestacao(Corpo):
     motivo: str = Field(min_length=3, max_length=2000)
 
 
+class EmissaoFatura(Corpo):
+    fechamento_id: str
+
+
+class PagamentoSimulado(Corpo):
+    cenario: Literal["integral", "parcial_metade", "duplicado", "nao_pago"]
+
+
 class Liberacao(Corpo):
     motivo: str = Field(min_length=3, max_length=500)
 
@@ -357,6 +365,45 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
             except ValueError as e:
                 return 409, {"detail": str(e)}
         return await idempotente(request, us[0], idempotency_key, faz)
+
+    # ---------------- faturamento (revisão do D3, ponto 2) ----------------
+    def _fatura_visivel(u: Usuario, fid: str) -> dict:
+        if est.fat is None:
+            raise HTTPException(404, "não encontrado")
+        fa = est.fat.obter(fid)
+        if org_id_do_contrato(fa["contrato_id"]) not in u.atende:
+            raise LookupError(fid)
+        return fa
+
+    @app.get("/api/orgs/{org_id}/faturas")
+    def faturas_org(org_id: str, us=Depends(usuario)):
+        out = est.faturas_da_org(org_visivel(us[0], org_id))
+        return out if us[0].interno else [_sem_internos({k: v for k, v in f.items() if k != "emitida_por"}) for f in out]
+
+    @app.get("/api/studio/faturas")
+    def studio_faturas(us=Depends(interno)):
+        return [f for o in sorted(us[0].atende) for f in est.faturas_da_org(o)]
+
+    @app.post("/api/studio/faturas", status_code=201)
+    async def emitir_faturas(corpo: EmissaoFatura, request: Request,
+                             idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        _fechamento_visivel(us[0], corpo.fechamento_id)
+        if est.fat is None:
+            raise HTTPException(503, "emissão sem adaptador real configurado")
+
+        def faz():
+            try:
+                return 201, est.emitir_faturas(us[0], corpo.fechamento_id)
+            except ValueError as e:
+                return 409, {"detail": str(e)}
+        return await idempotente(request, us[0], idempotency_key, faz)
+
+    @app.post("/api/studio/faturas/{fid}/simular-pagamento")
+    async def simular_pagamento(fid: str, corpo: PagamentoSimulado, request: Request,
+                                idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        _fatura_visivel(us[0], fid)
+        return await idempotente(request, us[0], idempotency_key,
+                                 lambda: (200, est.simular_pagamento(us[0], fid, corpo.cenario)))
 
     @app.get("/api/studio/simulador/{contrato_id}")
     def studio_simulador(contrato_id: str, de: int = 4900, ate: int = 6000, passo: int = 50,

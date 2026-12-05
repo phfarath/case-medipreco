@@ -24,6 +24,8 @@ from billing.conciliacao.decomposicao import Conciliacao, conciliar, registrar_n
 from billing.core import carregar_contratos
 from billing.core.contratos import ContratoVersao, carregar_clausulas
 from billing.core.motor import Calculo, calcular
+from billing import config
+from billing.faturamento import BancoSimulado, CobradorSimulado, EmissorSimulado, ServicoFaturamento
 from billing.fechamento import Repositorio, ServicoFechamento
 from billing.rastreio import Rastreador, Visao
 
@@ -98,6 +100,9 @@ class Estado:
         self.fech = ServicoFechamento(self.repo, list(self.contratos.values()), relogio=relogio_real,
                                       bloqueios=self.bloqueios_de_fechamento)
         self.aj = ServicoAjustes(self.repo, self.contratos, self.fech, notas=self.notas, relogio=relogio_real)
+        # Revisão do D3, ponto 2: emissão, cobrança e banco por adaptador. Em produção não existe simulado.
+        self.fat = None if config.ambiente() == "producao" else ServicoFaturamento(
+            self.repo, self.fech, EmissorSimulado(), CobradorSimulado(), BancoSimulado(), relogio=relogio_real)
         self._conc = conciliacao
         self._calcs: dict[str, Calculo] = {}
         self._bases: dict[bool, tuple[int, BaseVidas]] = {}
@@ -457,6 +462,42 @@ class Estado:
                 },
             })
         return out
+
+    # ---------------- faturamento: nota, cobrança, pagamento (revisão do D3, ponto 2) ----------------
+    def _exige_fat(self) -> ServicoFaturamento:
+        if self.fat is None:
+            raise LookupError("faturamento sem adaptador real configurado")
+        return self.fat
+
+    def emitir_faturas(self, u: Usuario, fechamento_id: str) -> list[dict]:
+        out = self._exige_fat().emitir(fechamento_id, u.usuario_id)
+        for fa in out:
+            self.avisar("fatura_emitida", {"fatura_id": fa["id"], "org_id": org_id_do_contrato(fa["contrato_id"])})
+        return out
+
+    def simular_pagamento(self, u: Usuario, fatura_id: str, cenario: str) -> dict:
+        fa = self._exige_fat().simular_pagamento(fatura_id, cenario)
+        org = org_id_do_contrato(fa["contrato_id"])
+        if fa["situacao"] in ("parcial", "a_maior"):
+            with self.loja.transacao() as con:
+                aberta = con.execute("SELECT id FROM pendencia WHERE ref=? AND tipo='recebimento_divergente' AND "
+                                     "status='aberta'", (fa["ref"],)).fetchone()
+                if aberta is None:
+                    pid = f"PEN-{con.execute('SELECT COUNT(*) FROM pendencia').fetchone()[0] + 1:05d}"
+                    o_que = ("recebido menos que o cobrado" if fa["situacao"] == "parcial"
+                             else "recebido mais que o cobrado: devolver ou compensar é decisão humana")
+                    con.execute("INSERT INTO pendencia VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                                (pid, org, "operacao", "recebimento_divergente", fa["ref"],
+                                 f"Recebimento divergente em {fa['nota_numero']}",
+                                 f"{o_que}; cobrado {fa['valor']}, recebido {fa['recebido']}",
+                                 json.dumps({"fatura_id": fatura_id}), "aberta", self.agora().isoformat(), None, None))
+        self.avisar("pagamento_conciliado", {"fatura_id": fatura_id, "org_id": org, "situacao": fa["situacao"]})
+        return fa
+
+    def faturas_da_org(self, org_id: str) -> list[dict]:
+        if self.fat is None:
+            return []
+        return self.fat.todas({c.contrato_id for c in self.contratos_da_org(org_id)})
 
     # ---------------- notas e divergências ----------------
     def notas_da_org(self, org_id: str) -> list[dict]:
