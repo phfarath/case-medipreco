@@ -82,17 +82,43 @@ class Loja:
         return f"{prefixo}-{n:05d}"
 
     # idempotência das escritas (refinamento v2: toda escrita carrega idempotency_key)
+    # Revisão do D3, ponto 7: a chave é RESERVADA numa transação antes da operação rodar. Antes, olhávamos se
+    # havia resposta, rodávamos a operação e só então gravávamos; dois pedidos com a mesma chave em processos
+    # diferentes podiam passar os dois pela verificação e criar duas contestações.
+    EM_ANDAMENTO = 0
+
+    def reservar(self, usuario: str, rota: str, chave: str, corpo_hash: str, agora: str):
+        """('nova', None) quando este pedido ganhou a chave; senão ('repetida', (status, resposta)) para devolver."""
+        with self.transacao() as con:
+            r = con.execute("SELECT corpo_hash, status, resposta FROM idempotencia WHERE usuario=? AND rota=? AND chave=?",
+                            (usuario, rota, chave)).fetchone()
+            if r is None:
+                con.execute("INSERT INTO idempotencia VALUES (?,?,?,?,?,?,?)",
+                            (chave, usuario, rota, corpo_hash, self.EM_ANDAMENTO, "", agora))
+                return "nova", None
+        if r["corpo_hash"] != corpo_hash:
+            return "repetida", (409, {"detail": "Idempotency-Key já usada com outro conteúdo"})
+        if r["status"] == self.EM_ANDAMENTO:
+            return "repetida", (409, {"detail": "uma escrita com esta Idempotency-Key ainda está em andamento; "
+                                                "repita em instantes"})
+        return "repetida", (r["status"], json.loads(r["resposta"]))
+
+    def concluir(self, usuario, rota, chave, status: int, resposta) -> None:
+        self.con.execute("UPDATE idempotencia SET status=?, resposta=? WHERE usuario=? AND rota=? AND chave=? AND status=?",
+                         (status, json.dumps(resposta, default=str), usuario, rota, chave, self.EM_ANDAMENTO))
+
+    def liberar(self, usuario, rota, chave) -> None:
+        """A operação falhou sem efeito (erro de validação ou exceção): a chave volta a ficar livre."""
+        self.con.execute("DELETE FROM idempotencia WHERE usuario=? AND rota=? AND chave=? AND status=?",
+                         (usuario, rota, chave, self.EM_ANDAMENTO))
+
     def ja_respondido(self, usuario: str, rota: str, chave: str, corpo_hash: str):
         r = self.um("SELECT * FROM idempotencia WHERE usuario=? AND rota=? AND chave=?", usuario, rota, chave)
-        if r is None:
+        if r is None or r["status"] == self.EM_ANDAMENTO:
             return None
         if r["corpo_hash"] != corpo_hash:
             return (409, {"detail": "Idempotency-Key já usada com outro conteúdo"})
         return (r["status"], json.loads(r["resposta"]))
-
-    def guardar_resposta(self, usuario, rota, chave, corpo_hash, status, resposta, agora) -> None:
-        self.con.execute("INSERT OR IGNORE INTO idempotencia VALUES (?,?,?,?,?,?,?)",
-                         (chave, usuario, rota, corpo_hash, status, json.dumps(resposta, default=str), agora))
 
 
 class _Transacao:

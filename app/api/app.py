@@ -164,13 +164,19 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
         if h is None:                      # multipart já foi lido pelo FastAPI: quem chama passa o hash
             h = hashlib.sha256(await request.body()).hexdigest()
         rota = request.url.path
-        antes = est.loja.ja_respondido(u.usuario_id, rota, chave, h)
-        if antes is not None:
+        situacao, antes = est.loja.reservar(u.usuario_id, rota, chave, h, est.agora_real().isoformat())
+        if situacao == "repetida":
             return JSONResponse(antes[1], status_code=antes[0], headers={"Idempotent-Replay": "true"})
-        status, resp = faz()
+        try:
+            status, resp = faz()
+        except BaseException:
+            est.loja.liberar(u.usuario_id, rota, chave)      # sem efeito: a chave pode ser usada de novo
+            raise
         resp = _json(resp)
         if status < 500:
-            est.loja.guardar_resposta(u.usuario_id, rota, chave, h, status, resp, est.agora_real().isoformat())
+            est.loja.concluir(u.usuario_id, rota, chave, status, resp)
+        else:
+            est.loja.liberar(u.usuario_id, rota, chave)
         return JSONResponse(resp, status_code=status)
 
     # ---------------- sessão ----------------
