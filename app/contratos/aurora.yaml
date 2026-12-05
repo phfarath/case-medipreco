@@ -1,0 +1,15 @@
+contrato_id: CT-AURORA
+cliente: Aurora Logística
+versao: 1
+tipo_regra: foto_dia
+cnpjs: ["41.220.871/0001-16"]
+faturamento: nota_unica
+tomadores: [{cnpj: "41.220.871/0001-16"}]
+emissao: {valor: "primeiro dia útil do mês seguinte", status: confirmado, fonte: "cl. 5.4"}
+params:
+  precos: {valor: {Base: "7.50", Plus: "12.00"}, status: confirmado, fonte: "cl. 5.1"}
+  dependentes_seguem_titular: {valor: true, status: confirmado, fonte: "cl. 5.2", nota: "FATO: na tabela vinculos, 0 de 1.664 dependentes têm plano diferente do titular."}
+  dia_apuracao: {valor: 26, status: confirmado, fonte: "cl. 5.3"}
+  corte: {valor: dia26, status: hipotese, alternativas: [dia26, util_anterior], fonte: "cl. 5.3 não trata dia 26 em fim de semana", nota: "As notas de set/26 contaram em 25/09 (sexta)."}
+  minimo_vidas: {valor: 0, status: confirmado, fonte: "contrato não prevê mínimo"}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

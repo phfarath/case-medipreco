@@ -1,0 +1,15 @@
+contrato_id: CT-BRAVO
+cliente: Bravo Tecnologia
+versao: 1
+tipo_regra: prepago_titulares
+cnpjs: ["52.907.316/0001-75"]
+faturamento: nota_unica
+tomadores: [{cnpj: "52.907.316/0001-75"}]
+emissao: {valor: "dia 27 do mês anterior à competência", status: confirmado, fonte: "cl. 4.3"}
+params:
+  preco: {valor: "15.00", status: confirmado, fonte: "cl. 4.1"}
+  base: {valor: titulares, status: confirmado, fonte: "cl. 4.1 e 4.2 (dependentes sem custo)"}
+  dia_apuracao: {valor: 26, status: confirmado, fonte: "cl. 4.3 (dia 26 do mês anterior)"}
+  corte: {valor: dia26, status: hipotese, alternativas: [dia26, util_anterior], fonte: "cl. 4.3 não trata dia 26 em fim de semana"}
+  criterio_efetivo: {valor: dia26, status: hipotese, alternativas: [dia26, algum_dia, pro_rata], fonte: "cl. 4.4 'efetivamente ativos no mês' não diz como contar"}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

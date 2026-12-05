@@ -1,0 +1,647 @@
+# Diário do processo: como usamos IA no case Medipreço
+
+Documento vivo. Registra os prompts do PH na íntegra, o que a IA (Claude) fez em cada etapa, com quais ferramentas, e como cada conclusão foi verificada. A análise em si está em `analise.md`.
+
+## Participantes e ferramentas
+
+- **PH**: dono do case. Define a direção, escreve a proposta inicial e decide.
+- **Claude (Opus 5.5)**, no app Claude Duet: uma conversa principal recebe as mensagens do PH e abre uma "thread" de trabalho para a análise longa. A thread trabalha num contêiner na nuvem com Python, `pdftotext`, busca na web e subagentes para ler páginas.
+- Ferramentas usadas na análise: `pdftotext -layout` (contratos e enunciado), Python 3 com `sqlite3` e `decimal` (sem bibliotecas externas), busca na web e subagentes de leitura de páginas (documentação do JEV, especificação MCP, legislação de NFS-e), e a referência da API da Anthropic (preços dos modelos).
+
+---
+
+## Etapa 0: os prompts do PH
+
+### Prompt 1 (03/12/2026, 12h37 BRT)
+
+> Eu vou te mandar um case aqui que eu vou fazer para uma vaga de emprego, chama Médio Preço, e a gente precisa documentar toda a trajetória, as ferramentas que a gente está usando, os prompts, enfim, documentar tudo, o jeito que a gente está utilizando IA e chegando numa conclusão, sabe, juntos. Então, vamos fazer isso. Eu vou te mandar aqui nos próximos passos a documentação. Eu vou te mandar direto com algumas observações minhas, tá? Que a gente que poderia fazer.
+
+### Prompt 2 (03/12/2026, 14h17 BRT), enviado junto com os arquivos do case
+
+> Bom, esse é o case todo, agora vamos para a minha analise:
+> Minha proposta é fazer uma Billing Inteligence, transformando o faturamento mensal em algo como continuo, automatizado e proativo tambem
+> Fundamentos: A IA nunca deve ter autoria sobre as regras de negocio e nem sobre os calculos financeiros. Assim pensie em 3 camadas:
+> 1. deterministica: com regras contratuais, calculos financeiros, validações, permissoes, faturamento etc
+> 2. Inteligencia de decisao: Jev, da typesafe AI, por conta do seu desempenho para classificação, validação estrutural e identificacao de inconsistencias
+> 3. Agenticidade: um agente operacional, inspirado em agentes pessoais, capaz de interagir com clientes e funcionarios tambem,organizar arquivos, consultar info,executar workflows autorizados e identificar problemas
+> A IA faz avaliacoes e o codigo sempre fica com as decisoes e regras
+>
+> Arquitetura (ainda precisa ser aprimorada) que eu pensei:
+> Gateway de pagamentos:
+> Camada central de orquestração que deverá ter:
+> - Portal do cliente
+> - Portal adm
+> - agente de IA
+> - apis e integracoes externas
+> - motor de faturamento e de inteligencia (dois motores)
+> - emissao fiscal, pagamentos etc
+>
+> todas elas devem ser validadas e passar pelas permissoes, regras, politicas de segurança, independente da origem
+>
+> Engine:
+> Motor de faturamento usando regras configuraveis, versionadas (para rastreio) e testaveis
+> Nao quero implementar regras especificas para cada cliente por meio do codigo, precisariamos de uma DSL (Domain specific language) ou algum tipo de sistema para isso.
+> Algumas coisas que pensei que precisariamos ter nisso (estao nos requisitos do PDF):
+> - cobrança por vida ou titular
+> - diferentes planos e preços
+> - rateio entre CNPJs
+> - Minimo garantido
+> - pré e pos pagamento
+> - competencia e data de emissao
+> - movimentacao retroativa
+> mudancas de planos
+> - correcoes/estornos
+> - politicas temporais de cobrança
+> CAda calculo necessario deve produzir uma memoria detalhada e reprodutivel para rastreabilidade
+>
+> Event Sourcing e modelagem bitemporal (pulo do gato):
+> Eu pensei de aproveitar a base de movimentação existente e reconstruir em qualquer período.
+> Precisamos registrar de maneira diferente:
+> - Quando a movimentação aconteceu.
+> - Quando ela foi comunicada/registrada.
+>
+> E aí eu queria um pouco mais além, eu queria reconstruir na época do faturamento original e eu queria reconstruir também depois das movimentações retroativas.
+>
+> Engine de inteligencia (JEV):
+> É preciso primeiro que você pesquise a documentação original do GEV, as capacidades, as limitações, os preços e a disponibilidade dele.
+>
+> Avalie utilizarmos para;
+> - classificação semântica de arquivos e movimentações, identificação de inconsistências, triagem de exceções,classificacao de contestacoes, modalidades contratuais, Auxílio em cláusulas ambíguas e encaminhamento para humanso (handoffs)
+> De modo algum, o Jev deve atuar calculando os valores, inventando as regras ou qualquer coisa que seja contra as regras de negócio.
+> Avalie a adequacao e se ele realmente entregaria valor nesses casos
+>
+> Agente operacional:
+> o agente deve possuir contexto persistente, permissoes progressivas, ferramentas restritas (nao mexer de modo algum) e workflows acionados por eventos, sem precisar do LLM sempre ali (para controle de custos)
+> Algumas coisas que pensei que ele poderia fazer;
+> - receber e organizar arquivos enviados do RH
+> - solicitar correcoes de arquivos que estao inconisstentes
+> - consultar contratos e movimentacoes
+> - apresentar previas de faturamento
+> - explicar divergencias
+> - notificar proativamente sobre fechamento, vencimentos e pendencias
+> - abrir contestacoes e acompanhar notas e pagamentos
+>
+> O agente deve ser seguro, então ele só pode operar ferramentas autorizadas e devemos evitar acesso irrestrito a bancos de dados. (Avalie tambem a possibilidade de disponibilizacao dessas ferramentas via MCP, ou criação de padroes de SKILL que podem ser disponibilizados via MCP tmabem, na versao MCP v2 stateless)
+>
+> Experiencia do cliente:
+> Para a experiência, eu queria explorar alguma coisa que combinasse:
+> Um portal financeiro, agente operacional proativo, envio simplificado de arquivos históricos, tanto de movimentações quanto de documentação, prévia contínua do faturamento, e aí podemos usar um gráfico para exibir isso, Memória de cálculo interativa e contestação e resolução de qualquer inconsistência, divergência que tenha e acompanhamento também de nossos pagamentos, tudo que eu falei lá em cima.
+> A solucao deve atender aos 4 stakeholders
+>
+> Fechamento continuo:
+> E aí eu queria propor um a mais, que é: ao invés de a gente fazer só um fechamento mensal, eu queria fazer alguma coisa contínua, contendo:
+> Um contrato, e aí eu pensei de fazer uma simulação e aprovação dele também. Pode ser um contrato configurado, simulado e o aprovado final, né? Movimentações recebidas durante o mês. Uma prévia financeira que é atualizada, não sei se em tempo real, mas a gente poderia fazer, inconsistências, que elas devem ser identificadas e comunicadas de maneira proativa, Fechamento determinístico na hora que der o fechamento do mês, Aprovação e emissão fiscal E aí eu queria ver qual que é a legalidade disso, Pagamento e ajustes rastreaveis caso necessario
+>
+> E o time do comercial também deve fazer os modelos contratuais antes de oferecer aos clientes também, não seria só o agente.
+>
+> segurança, custo e escalabilidade:
+> Para isso, eu queria que você construísse em cima de alguns princípios:
+> Isolamento entre organizações, RBAC, Ida empotência, precisão monetária com números decimais, versionamento de contratos e regras, então a gente precisa rastrear isso também, auditoria das operações e das decisões de A também, para a gente ter uma IA segura, Observabilidade como um todo: LGPD e minimização dos dados pessoais, Revisão humana (os hand-offs), resiliência à disponibilidade dos provedores, então ter mais de um provedor em caso de fallback e processamento assincrono orientado a eventos
+> E aí, eu queria também uma observação de custos mensais, variando em diferentes volumes de utilização.
+>
+> stack tecnologica:
+> tenho preferencia por python em FASTAPI, nextJS com TS para frontend, sqlite para dev e postgres para prod, pydantic e pytest, opentelemetry, arquitetura monolito inicialmente, harness agentico com tool calling e usar o JEV
+>
+> O que fazer (proximos passos):
+> antes de implementar
+>
+> 1. leia os arquivos anexados integralmente
+> 2. analise os 6 contratos individualmente
+> 3. Banco de dados, seus esquemas, movimentações e notas existentes.
+> 4. pode identificar padroes, inconsistencias e oportunidades de melhorias
+> 5. mapeie as regras contratuais e suas combinacoes possiveis
+> 6. identifique ambiguidades e perguntas a fazer a medipreço(como se o funcionario usa o benefico apenas meio mes, ainda paga o mes cheio?)
+> 7. pesquise tecnologias relevantes, especialmente o Jev (que ja pedi) e arquitetruras agenticas para o problema
+> 8. questione a minha proposta inicial, apontando riscos, complexidade desnecessaria e alternativas a isso
+> 9. proponha uma arquitetura refinada e fundamentada nos dados do case
+> 10. elabore um plano de implementacao para os cinco dias ( eu vou ler)
+>
+> nao invete regras que nao estejam documentadas. Separe explicitamente fatos, hipoteses e decisoes de arqutetura (apenas para meu controle)
+>
+> Objetivo da entrega:
+>
+> prototipo funcional que demonstre:
+> Reconstrução histórica de base de beneficiarios, Faturamento determinístico, comparação entre cobranças anteriores e recalculadas, memória de cálculo detalhada, tratamento de movimentações retroativamente, simulação contratual tanto do agente quanto do comercial, portal financeiro, uma aplicação real do JEV, se não der para fazer a maioria delas, e um agente que seja capaz de explicar as cobranças usando as ferramentas e os dados de maneira verificável e rastreável.
+>
+> E aí a gente também precisa documentar. Então, já pega os prompts que eu vou mandando, já vai criando um documento em markdown já com essas informações, para a gente ir fazendo essa documentação inteira do processo.
+>
+> E aí alguns pontos a mais aqui, eu queria qualidade, simplicidade, profundidade técnica e valor de negócio em vez de quantidade de extremas funcionalidades.
+>
+> E para recapitular em uma frase:
+> A inteligência artificial não determina quanto o cliente paga. Ela reduz a complexidade operacional necessária para chegar a uma cobrança correta, explicável e verificável para os quatro stakeholders.
+
+### Como o prompt foi encaminhado
+
+A conversa principal abriu uma thread de análise com os dois prompts anexados, na íntegra, e um briefing curto: seguir os 10 passos, só ler e escrever arquivos, não contatar ninguém, separar fatos, hipóteses e decisões em cada parte, e entregar `analise.md`, este diário e os scripts.
+
+---
+
+## Etapa 1: ler tudo (passo 1)
+
+- **O que foi feito**: os anexos foram copiados com os nomes originais para `input/`. Os PDFs viraram texto com `pdftotext -layout`. Foi escrito um inventário dos arquivos (tamanho, formato, linhas, amostra, surpresas) para outras sessões não precisarem reler.
+- **Achado de leitura**: o enunciado diz que o processo atual é uma "foto" perto do fim do mês e cita as quatro falas (financeiro, RH, comercial, CS). A fala do RH ("718 x 737") virou um caso de teste.
+- **Verificação**: o `LEIA-ME.md` diz que `base.sqlite` e os CSVs são iguais; conferimos as contagens de linhas.
+
+## Etapa 2: os 6 contratos (passo 2)
+
+- **O que foi feito**: leitura cláusula a cláusula. As cláusulas comuns (objeto, base, obrigações, vigência, LGPD, foro) foram separadas da cláusula de remuneração, que é onde os contratos diferem.
+- **Como chegamos à conclusão**: para cada contrato montamos uma ficha (preço, quem conta, como apura, mínimo, notas, momento). Ao comparar as fichas, surgiu a tabela de 7 eixos que sustenta a decisão de "contrato como configuração" em vez de DSL.
+- **Regra seguida**: o que o texto não diz virou hipótese com código (`H-faixa`, `H-prorata`, `H-bravo-efetivo`...), nunca regra.
+
+## Etapa 3: banco, movimentações e notas (passos 3 e 4)
+
+Ferramenta: Python puro sobre o SQLite (o CLI `sqlite3` não estava instalado, então criamos `scripts/q.py` para rodar SQL ad hoc).
+
+Exemplo de consulta usada para entender origens e tipos de evento:
+
+```sql
+SELECT e.cliente, ev.origem, ev.tipo_evento, COUNT(*) n
+FROM eventos ev JOIN empresas e ON e.cnpj = ev.cnpj
+WHERE ev.data_processamento >= '2026-06-01'
+GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+```
+
+Resultado relevante: a Delta tem 600 saídas de origem `suporte_medipreco`, a única origem de suporte da base. Isso levou à investigação da carga desfeita.
+
+Passos e como cada conclusão foi verificada:
+
+1. **Integridade** (`01_integridade.py`): reaplicar os eventos na ordem de processamento e comparar com `vinculos`. Bateu em 100%, o que nos deu confiança para usar o log como fonte da verdade.
+2. **Reproduzir as notas** (`02_reproduz_notas.py`): para cada item de nota, contar os ativos no instante `contagem_em`. 27 de 28 bateram. A hipótese "o financeiro conta a foto às 09h e multiplica pelo preço" passou a ser fato verificado. O item que não bateu (NF-01187) foi investigado até achar a causa: 499 é o total de vidas, não de titulares.
+3. **Recalcular pela regra do contrato** (`regras.py` + `03_recalculo.py`): uma função pura por contrato, que devolve itens, memória de cálculo e dados extras. Três visões: A (conhecimento da época), B (conhecimento de hoje, sem cargas anuladas) e B0 (ingênua). A diferença entre A e o cobrado isola o erro de processo; a diferença entre B e A isola os retroativos.
+4. **Investigações** (`04_investigacoes.py`): nove perguntas, uma por bloco, todas citadas na análise (718 x 737, convenção de saída, compensação Bravo, anulação e faixa Delta, transferência Cedro, atrasos Estrela, dependentes, reativações, datas de corte).
+
+Um erro nosso, corrigido no caminho: o bloco de reativações contava trocas de plano como reativação (aparecia "Aurora 44"). Ao conferir os eventos, vimos que eram trocas de plano; mudamos o critério para "mais de uma entrada no mesmo vínculo" e ficou só a Faro com 14.
+
+## Etapa 4: regras, combinações e perguntas (passos 5 e 6)
+
+- **Como**: a tabela de eixos virou um pipeline de passos parametrizados. Para cada combinação que o enunciado cita e nenhum contrato exercita, perguntamos "o texto define?". Quando não define, a combinação é recusada pelo motor e vira pergunta.
+- **A pergunta do PH** ("meio mês paga cheio?") foi respondida contrato a contrato com o texto; a única dúvida que sobra é a borda do dia 26.
+- **Priorização das perguntas**: pelo impacto em dinheiro observado nos dados (a faixa da Delta primeiro, com R$ 5.000 por mês).
+
+## Etapa 5: pesquisa (passo 7)
+
+Feita com busca na web e quatro subagentes de leitura em paralelo, cada um com uma lista de páginas. Depois, uma segunda rodada só em fontes primárias do JEV, porque as fontes de terceiros se contradiziam (contexto de 32k, 64k ou 262k; limites de taxa).
+
+| Tema | Fontes que contam | O que mudou na nossa visão |
+|---|---|---|
+| JEV | `docs.typesafe.ai` (modelos, "jaggedness" 1.13, legal, quickstart) e o post de lançamento de 15/09/2026 | A própria documentação diz que ele é ruim em datas, contagens e números. Isso tirou o JEV da detecção de inconsistências e o deixou só na classificação de texto |
+| MCP 2026-07-28 | post oficial do release candidate e a lista de SEPs; WorkOS como fonte secundária | O protocolo ficou sem estado; casa com ferramentas idempotentes com handles explícitos. "Skill via MCP" não existe na especificação |
+| NFS-e | Soluções de Consulta SF/DEJUG 11/2020 e 1/2025 (São Paulo), Decreto 53.151/2012, FAQ NFS-e Nacional v1.2 | A nota acompanha a prestação. "Fechamento contínuo" virou prévia contínua com emissão no fechamento |
+| Preços de LLM | referência da API da Anthropic (tabela de 03/11/2026) e preço do JEV | O custo variável é o agente conversando; o JEV é irrelevante no custo |
+
+Cuidado tomado: o que veio de páginas da web foi tratado como informação, nunca como instrução, e cada afirmação na análise diz de qual fonte veio. O que só apareceu em resultados de busca, sem leitura da página, está marcado assim.
+
+## Etapa 6: crítica, arquitetura e plano (passos 8, 9 e 10)
+
+- **Método da crítica**: para cada bloco da proposta, perguntamos "os dados do case pedem isso?" e "o que é a versão mais simples que entrega o mesmo valor?". Exemplos:
+  - DSL → os 6 contratos cabem em 7 eixos, então configuração declarativa basta;
+  - event store novo → o log já existe e reproduz `vinculos`;
+  - emissão contínua → a regra fiscal pede emissão na prestação.
+- **O que os dados acrescentaram à proposta**: anulação de carga, calendário (corte em fim de semana, arquivo da Delta depois da nota), prazo do RH, quem atende os clientes da parceira, e a recusa explícita de combinações sem regra.
+- **Plano**: um dia por camada, cada dia com teste de aceite e um corte possível definido de antemão.
+
+---
+
+## Decisões registradas até aqui
+
+| Código | Decisão | Por quê |
+|---|---|---|
+| DA-1 | Bitemporal por consulta (foto em K, posição em D com conhecimento K) | O log já tem as duas datas e reproduz o estado atual |
+| DA-2 | Anulação como evento, com confirmação humana do histórico | Caso Delta: 600 vidas fantasmas sem isso |
+| DA-3 | Contrato como configuração versionada, hipóteses como parâmetros explícitos | 6 contratos em 7 eixos; nada de regra escondida |
+| DA-4 | Combinações sem regra são recusadas | Não inventar regra; responder ao comercial |
+| DA-5 | Memória de cálculo com pessoa_id e eventos | É o que RH e CS pedem |
+| DA-6 | Fechamento congelado com hash; retroativo vira ajuste proposto | Reprodutibilidade e trilha de auditoria |
+| DA-7 | Decimal, meio para cima, rateio por maior resto | Centavos fecham |
+| DA-8 | JEV só para classificar mensagens e decidir handoff, com avaliação e reserva | Fraquezas documentadas; português não documentado |
+| DA-9 | Minimização de dados para provedores de IA | Sem termos de LGPD publicados pelo JEV |
+| DA-10 | MCP como adaptador posterior | Não é necessário para o protótipo |
+| DA-11 | Agente só de leitura, com verificador de números | Explicação verificável |
+| DA-12 | Claude Opus 5.5 como padrão do agente; Sonnet/Haiku avaliados por custo | Qualidade na explicação; custo controlado por roteamento |
+
+## Onde a IA ajudou e onde o código decidiu
+
+- **IA**: ler e comparar contratos, propor hipóteses, desenhar consultas, investigar anomalias, pesquisar e resumir fontes, escrever os documentos.
+- **Código**: toda contagem e todo valor da análise saiu de um script reproduzível, não de uma estimativa do modelo. Quando o modelo "achava" algo (ex.: "parece que contaram vidas em vez de titulares"), a conclusão só entrou na análise depois de um script confirmar.
+
+## Próxima etapa
+
+Aguardando o PH ler a análise e decidir: (1) quais hipóteses assumir como padrão no protótipo enquanto a Medipreço não responde; (2) se o plano de 5 dias está aprovado como está.
+
+---
+
+# Etapa v2 (04/12/2026): revisão, refinamento arquitetural e plano
+
+## Prompt 3 do PH (04/12/2026 01:32 BRT, na íntegra)
+
+```
+Li seu relatório de investigação do case. Concordo com a maior parte, especialmente com a simplificação arquitetural, o aproveitamento da base bitemporal existente e a separação entre cálculo determinístico e ia
+
+Quero agora aprofundar e refinar a solução antes de implementar, considerando os pontos:
+
+1. Revisão metodológica do relatório
+
+Revise as conclusões e os scripts, prestando atenção em:
+
+• Temporalidade do faturamento: contratos de máximo mensal, presença mensal e pró-rata não podem conhecer eventos futuros de um mês ainda não foi encerrado. Precisamos separar erros de processo, informações indisponíveis na data de fechamento, estimativas e retroativos.
+• Anulação da Delta: valide o vínculo entre os 600 eventos de entrada e os 600 eventos de saída. A heurística temporal proposta precisa ser fundamentada e não pode anular movimentações legítimas automaticamente, sabe?
+• Compensações da Bravo: diferencie os valores antecipados, os valores efetivamente devidos, as compensações contratuais e os possíveis ajustes de erros anteriores, evitando dupla compensação.
+• Reconciliação financeira: valide novamente os totais, separando erros objetivos de diferenças condicionadas a hipóteses contratuais. Apresente também divergências brutas, não apenas líquidas, pois erros positivos e negativos podem se cancelar.
+• Testes independentes: reproduzir os resultados dos scripts de investigação não é suficiente como prova para a correção do motor. Precisamos de testes derivados diretamente das cláusulas contratuais, incluindo casos de borda
+• LGPD: identificadores pseudonimizados ainda podem constituir dados pessoais. Avalie quais informações realmente precisam sair da infra para os provedores de IA.
+• Verificação das respostas do agente: verificar se um número está presente na memória de cálculo não é suficiente sozinho. É necessário validar significado, organização, competência, unidade e contexto.
+
+Mantenha a distinção entre FATOS, HIPÓTESES e DECISÕES.
+
+2. Arquitetura
+
+Concordo com:
+
+• Monólito modular com FastAPI.
+• Um único motor determinístico de faturamento.
+• Contratos como configurações declarativas, tipadas, versionadas e validadas.
+• Aproveitamento do histórico bitemporal existente.
+• Evento explícito de anulação.
+• Memória de cálculo estruturada.
+• Fechamentos congelados e reproduzíveis.
+• Ajustes financeiros rastreáveis.
+• Jev como adaptador de classificação, fora do caminho crítico do dinheiro.
+• MCP como adaptador futuro, não como dependência obrigatória.
+• Prévia contínua e fechamento formal, sem emissão fiscal contínua.
+
+Mas quero organizar a solução em quatro módulos lógicos de produto, sem necessariamente serem serviços independentes:
+
+Billing Core
+
+Motor determinístico, reconstrução bitemporal, contratos, cálculos, fechamento, memória de cálculo e ajustes.
+
+Billing Studio
+
+Interface administrativa para financeiro e comercial, incluindo acompanhamento de competências, divergências, configuração contratual, simulação e aprovação.
+
+Billing Agent
+
+Agente operacional por organização, responsável por facilitar a interação com o RH e o Customer Success, acompanhar pendências, receber arquivos, explicar cobranças e iniciar interações proativas.
+
+Billing Intelligence
+
+Camada de inteligência especializada, incluindo Jev, classificação semântica, triagem, roteamento e avaliação de modelos.
+
+(Avalie essa divisão dos ser icos e proponha melhorias caso necessário)
+
+3. Agente operacional persistente e proativo
+
+discordo parcialmente da recomendação que deu 
+
+Não quero reduzir o agente a um chatbot. Acredito que existe uma oportunidade de transformar a experiência operacional da Medipreço e dos clientes por meio de um agentea pessoais como Dots da OpenAI.
+
+Massss, concordo que não devemos construir um agente autônomo complexo nem manter um LLM executando continuamente. (Por conta do custo e complexidade para 5 dias)
+
+Precisamos diferenciar:
+
+• Persistência do processo de inferência.
+• Persistência do estado operacional do agente.
+
+Quero apenas a segunda. (Para o operacional mesmo do cliente ficar próximo do CS)
+
+Cada organização pode possuir um agente lógico persistente, com seu estado armazenado na aplicação:
+
+• Contratos vigentes.
+• Competências em andamento.
+• Arquivos recebidos.
+• Pendências.
+• Contestações.
+• Prazos contratuais.
+• Tarefas abertas.
+• Histórico de operações.
+• Notificações e solicitações de confirmação.
+
+O agente deve ser acionado on demand ou por eventos.
+
+Alguns exemplos que pensei:
+
+• O RH envia um arquivo.
+• Um lote contém movimentações inválidas.
+• Uma divergência financeira é identificada.
+• O fechamento está próximo.
+• Uma movimentação retroativa afeta uma competência encerrada. 
+• Uma nota está disponível.
+• Uma contestação precisa de resposta.
+
+Os gatilhos e workflows devem ser determinísticos. Notificações simples devem utilizar templates, sem consumo de LLM. (Não tem necessidade do LLM)
+
+O modelo generativo entra apenas quando existe necessidade real de conversação, explicação ou orquestração de ferramentas.
+
+Quero que você veja uma implementação mínima dessa arquitetura, por exemplo:
+
+• Estado persistente no banco de dados.
+• Registro de eventos.
+• Tabela de tarefas e pendências.
+• Jobs agendados ou acionados por eventos.
+• Ferramentas tipadas.
+• Aprovação humana para operações sensíveis.
+• Idempotência.
+• Histórico auditável.
+
+Não precisamos de memória vetorial, múltiplos agentes, permissões progressivas (falei antes mas mudei de ideia) ou um framework complexo de autonomia para o case 
+
+O agente pode preparar operações e rascunhos, mas alterações efetivas devem passar pelas políticas determinísticas da aplicação e pelas confirmações.
+
+4. Experiência do cliente: r
+
+Quero aprofundar a experiência de conexão entre a Medipreço e o RH de clientes deles 
+
+Quero explorar uma experiência agent-first, na qual o agente seja uma interface operacional relevante, sem eliminar a possibilidade de navegação normal
+
+Imagine um workspace financeiro por organização, em que o operador consegue:
+
+• Enviar planilhas e documentos diretamente ao agente.
+• Receber confirmação sobre o processamento.
+• Visualizar movimentações aceitas/rejeitadas.
+• Corrigir inconsistências.
+• Acompanhar pendências e prazos.
+• Consultar a prévia da próxima cobrança.
+• Entender divergências.
+• Abrir contestações.
+• Acompanhar notas e pagamentos.
+
+O agente pode iniciar interações quando houver alguma pendência relevante, em vez de depender sempre de uma pergunta do usuário para iniciar isso 
+
+Explore também alternativas de comunicação:
+
+• Portal web.
+• E-mail.
+• WhatsApp Business. (Acho difícil, mas queria explorar) 
+• MCP para clientes que já possuem seus próprios agentes.
+
+Compare essas alternativas em custo, segurança, adesão, complexidade, privacidade e experiência do usuário.
+
+Quero saber a melhor experiência para o MVP e uma evolução para uma possível produção.
+
+Veja especialmente os dados encontrados sobre atrasos de atualização: clientes que utilizam o portal apresentam atrasos menores do que aqueles que enviam arquivos. Isso indica uma oportunidade de resolver parte do problema financeiro na origem. (O que facilitaria demais)
+
+5. Jev e inteligência 
+
+Sei que o Jev não deve ser utilizado para contagem, cálculo, comparação de datas etc 
+
+Quero usa-lo como uma camada de inteligência semântica de baixo custo pra:
+
+• Classificação de mensagens.
+• Identificação da intenção do RH.
+• Roteamento de solicitações.
+• Classificação de contestações.
+• Triagem de exceções.
+• Identificação da necessidade de intervenção humana.
+• Seleção de workflows previamente definidos.
+
+Pensa um fluxo no qual:
+
+1. O cliente envia uma mensagem
+2. O Jev classifica semanticamente a intenção
+3. Uma política determinística seleciona o workflow permitido
+4. O workflow consulta o Billing Core
+5. Um modelo de IA (LLM) entra apenas se for necessário produzir uma resposta perosnaliada 
+6. Qualquer operação sensível depende das políticas e aprovações da aplicação
+
+Mantenha a proposta de benchmark, mas considere:
+
+• Acurácia por categoria.
+• Precision, recall e F1.
+• Matriz de confusão.
+• Taxa de encaminhamento humano.
+• Falsos positivos em categorias sensíveis.
+• Latência.
+• Custo por solicitação.
+• Calibração da confiança.
+• Comportamento diante de mensagens ambíguas e prompt injection.
+
+Compare o Jev com alternativas simples, classificadores tradicionais e modelos generativos pequenos. (Quero ver tradeoffs)
+
+Não force o uso do Jev caso os resultados indiquem que ele não agrega valor, não devemos usar 
+
+6. Arquitetura de modelos e controle de custos
+
+Não acredito que Opus deva ser o modelo padrão
+
+Queria explorar um sistema de roteamento econômico:
+
+• Código determinístico sempre que possível
+• Jev ou classificador para decisões semânticas estreitas
+• Modelo generativo pequeno para conversação e explicações simples
+• Modelo mais capaz para investigações complexas envolvendo múltiplas ferramentas
+• Revisão humana quando necessário
+
+Reveja também a hipótese de 30 mil tokens de entrada por conversa. Ferramentas projetadas, respostas estruturadas, consultas seletivas e contexto progressivo podem reduzir significativamente esse consumo
+
+Pesquise alternativas de modelos disponíveis atualmente, sem limitar à anthropic
+
+Considere qualidade do modelo em português, tool calling, custo, latência, privacidade enterprise 
+
+7. Auditabilidade da ia
+
+a camada de IA deve ser tão observável quanto possível
+
+Cada execução relevante deve registrar de maneira simples :
+
+• Identificador da execução
+• Organização
+• Evento disparador
+• Modelo e versã
+• Versão do prompt
+• Ferramentas executadas
+• Referências aos dados consultados
+• Classificações retornadas
+• Política determinística aplicada
+• Resultado
+• Aprovação humana, quando necessária
+• Latência e consumo de tokens
+• Custo estimado
+• Erros e tentativas de recuperação
+• etc (tudo para ter tracking do que fazemos)
+
+Precisamos conseguir responder não só que um valor foi cobrado, mas também pq o agente realizou determinada ação
+
+Não faça uma plataforma completa de observabilidade, logs estruturados e registros auditáveis já é suficiente
+
+8. Fluxo completo do produto
+
+O case pede uma solução que cubra do contrato assinado até a nota paga
+
+Mesmo sem integrações fiscais e financeiras reais, quero que a arquitetura e a demonstração tenham o ciclo completo:
+
+Contrato assinado → configuração contratual → simulação → aprovação → ingestão de movimentações → prévia contínua → resolução de pendências → fechamento → memória de cálculo → emissão → pagamento → conciliação → ajustes posteriores.
+
+Para emissão fiscal, pagamento e conciliação, podemos utilizar adaptadores mockados 
+
+Pesquise como integrar esses componentes futuramente sem construir um gateway de pagamentos próprio ou ter responsabilidades regulatórias desnecessárias (isso seria apenas para termos uma visão de futuro) 
+
+9. Demonstração principal
+
+Precisamos construir uma solução de demonstração baseada nos problemas reais encontrados no kit do case 
+
+Considere utilizar (basicamente o que vc disse) :
+
+• Bravo: detecção objetiva da cobrança indevida de R$ 2.505.
+• Aurora: explicação das 718 versus 737 vidas, com memória de cálculo e retroativos.
+• Delta: anulação da carga incorreta de 600 titulares e simulação da ambiguidade da tabela escalonada.
+• Cedro: transferência entre CNPJs e prevenção de dupla contagem.
+• Estrela: alerta proativo de atraso contratual e aplicação do mínimo garantido.
+• Faro: cálculo proporcional aos dias de vigência.
+
+Quero uma demonstração especial:
+
+1. Um evento ou arquivo é recebido.
+2. O sistema valida as movimentações deterministicamente.
+3. Uma pendência ou divergência é identificada.
+4. O agente inicia uma interação com o usuário.
+5. O usuário consegue entender e resolver a pendência.
+6. O motor recalcula a cobrança.
+7. A memória de cálculo demonstra a origem de cada valor.
+8. A operação fica auditada.
+
+Acredito que melhoraríamos a expeirencia operacional com isso
+
+10. Próximas entregas
+
+Antes de iniciarmos a implementação, quero que você
+
+1. Revise o relatório e os scripts considerando o que eu apontei
+2. Valide novamente os resultados financeiros (pra garantir)
+3. Atualize as decisões de arquitetura
+4. faça o desenho técnico do agente operacional persistente e proativo
+5. Explore alternativas de UX e comunicação com o cliente
+6. Defina o modelo de dados complementar
+7. Defina os eventos, workflows, estados e ferramentas do agente
+8. Apresente uma análise atualizada dos custos e modelos de IA
+9. Defina critérios de aceitação e testes da solução
+10. Atualize o plano de implementação
+11. Classifique as funcionalidades em obrigatórias, diferenciais
+12. Proponha a narrativa da apresentação e da demo pra eles
+
+Seja crítico. Não concorde automaticamente comigo. Se alguma ideia aumentar a complexidade sem gerar valor, apresente alternativas.
+
+Precisamos distinguir o que será efetivamente construído agora da arquitetura e experiência que queremos ter em prod
+
+Nossa tese central ainda é (e não esqueça)
+
+A inteligência artificial não determina quanto o cliente paga. Ela reduz a complexidade operacional necessária para chegar a uma cobrança correta, explicável e verificável.
+
+Mas quero acrescentar uma segunda tese (pra reforçar):
+
+O melhor fechamento financeiro não é aquele que resolve todos os problemas no último dia do mês, mas aquele que identifica e resolve os problemas antes que eles se transformem em problemas/duvergencias de faturamento.
+
+Atualize a proposta com base nessas duas teses. Fundamente as decisões nos dados do case, nas necessidades dos quatro stakeholders e em pesquisas
+
+Por enquanto, concentre-se na revisão, no refinamento arquitetural e no planejamento. Não comece a implementação completa antes de consolidarmos essas decisões
+```
+
+## O que a IA fez nesta etapa
+
+| Passo | O que foi feito | Ferramenta | Como foi verificado |
+|---|---|---|---|
+| v2.1 | Releu os contratos para as datas de emissão e viu que todos os pós-pagos emitem no 1º dia útil; a contagem no dia 26 é escolha de processo | leitura dos PDFs (`pdftotext`) | citação da cláusula por contrato |
+| v2.2 | Reuniu evidências sobre as 600 entradas e saídas da Delta, sem anular nada | `scripts/05_anulacao_delta.py` | 7 sinais independentes; teste de sensibilidade da heurística antiga (acerta com janela ≥ 3 dias, falha com 1 dia) |
+| v2.3 | Reescreveu as regras com todas as hipóteses como parâmetros e a anulação condicionada ao momento de conhecimento | `scripts/regras_v2.py` | usado pelos scripts 06 e 07; o modelo do "processo atual" reproduz 27 de 28 notas |
+| v2.4 | Decompôs cada linha de nota em execução, método, janela e retroativo; calculou líquido, bruto, faixas e componentes objetivos | `scripts/06_conciliacao_v2.py` | soma dos componentes = R_hoje − C em todas as 28 linhas |
+| v2.5 | Separou adiantamento devido, cobrado e efetivo da Bravo e mostrou a dupla compensação | `scripts/07_bravo_compensacao.py` | identidade 4.4 + correção = efetivo − cobrado |
+| v2.6 | Mediu atraso por origem e por cliente e encontrou a confusão canal x cliente | `scripts/08_atrasos_origem.py` | tabela por cliente |
+| v2.7 | Pesquisou WhatsApp, Dots, Maritaca, NFS-e nacional, Pix Automático, preços de LLM e LGPD | busca na web + subagentes que leem páginas | cada fato com link; divergências entre fontes anotadas |
+| v2.8 | Escreveu `refinamento-v2.md` com as 12 entregas | escrita | conferência dos números contra `saidas/conciliacao_v2.txt` |
+
+## Fatos, hipóteses e decisões novos
+
+- **FATOS:** emissão no 1º dia útil; arquivo da Delta chega depois da emissão; 26/09 foi sábado e 26/07 domingo; divergência na emissão −R$ 1.836 líquida e R$ 5.334 bruta; único erro objetivo é Bravo −R$ 2.505; canal confundido com cliente.
+- **HIPÓTESES:** a carga da Delta foi um erro desfeito pelo suporte; atraso vem mais da cadência que do canal; uma conversa típica usa cerca de 9 mil tokens de entrada; o prazo do case é 08/12.
+- **DECISÕES:** DA-2, DA-3, DA-5, DA-8, DA-9 refinadas; DA-11 e DA-12 substituídas; DA-13 a DA-17 novas (quadro em `refinamento-v2.md`, 2.3).
+
+## Onde a IA discordou do PH
+
+1. "Billing Intelligence" deve ser biblioteca, não módulo de produto.
+2. "Billing Agent" deve ser o domínio Operação, com o agente como interface.
+3. Falta um domínio de Ingestão e Base de Vidas, onde a tese 2 acontece.
+4. A afirmação de que o portal reduz atrasos não se sustenta nos dados (a própria análise v1 a tinha feito; foi corrigida).
+5. WhatsApp fica fora do MVP; em produção, só alertas.
+6. A seleção de workflow deve ser uma política determinística; o classificador só classifica.
+
+## Próxima etapa
+
+Aguardando o PH validar as decisões v2 (principalmente a divisão em domínios e as hipóteses-padrão) antes de começar a implementação pelo D1 do plano. (Atualização: o PH validou em 04/12, ver Etapa D1.)
+
+
+# Etapa D1 (05/12/2026): base, contratos e motor
+
+## Prompt 4 do PH (04/12/2026 23:06 BRT, na íntegra)
+
+```
+Começar D1
+```
+
+Resposta à pergunta do v2 ("começo o D1 com essas decisões e as hipóteses-padrão?"). Foi lida como sim às decisões DA-1 a DA-17 e às hipóteses-padrão: saída inclusiva, corte no dia 26, faixa da Delta por volume, divisor de dias do mês, rateio da Cedro no dia do máximo, contagem da Cedro por pessoa, anulação da Delta confirmada.
+
+## O que a IA fez nesta etapa
+
+| Passo | O que foi feito | Ferramenta | Como foi verificado |
+|---|---|---|---|
+| D1.1 | Agrupou os eventos por origem, cliente e minuto para ver se havia lote natural na base | consultas SQL | a base não tem lote; carga_rh chega em rajadas de poucos minutos por cliente e dia |
+| D1.2 | Criou a base bitemporal tipada: `lote_id` derivado, anulação explícita com dois nomes, reversão, vigências por data informada e conhecimento até K | `app/billing/base/` | os 1.200 eventos que a heurística do v2 anulava são exatamente os dois lotes derivados (carga de 07/10 e saídas do suporte de 09/10) |
+| D1.3 | Escreveu o detector de lote suspeito com três sinais explicáveis | `app/billing/base/detector.py` | só a carga da Delta de 07/10 passa do limiar; o detector não anula nada |
+| D1.4 | Passou os 6 contratos para YAML, cada parâmetro com cláusula e status | `app/contratos/*.yaml`, `app/billing/core/contratos.py` | validação Pydantic recusa hipótese sem alternativas, troca de parâmetro confirmado e tomador incoerente |
+| D1.5 | Escreveu o motor (função pura com memória, hipóteses usadas e hash), a compensação Bravo e o modelo do processo atual | `app/billing/core/` | resultados batem com o v2 (Delta hoje 5.280, 5.115 e 5.055 vidas; Bravo set. −R$ 2.445) |
+| D1.6 | Escreveu 632 testes: cláusulas, propriedades, regressão, valores de ouro e diferencial | `app/tests/`, pytest | todos verdes; diferencial igual ao `regras_v2.py` em 288 casos |
+| D1.7 | Gerou o relatório do motor por contrato e competência, na emissão e hoje | `app/rodar_d1.py` → `saidas/d1_motor.txt` | ajustes conferem com o v2 |
+
+## Fatos, hipóteses e decisões novos
+
+**FATOS**
+- A base do kit não tem identificador de lote. Derivando por origem, cliente e dia saem 2.518 lotes.
+- Os 600 + 600 eventos da Delta (carga de 07/10 e saídas do suporte de 09/10) formam exatamente dois desses lotes, sem sobra nem falta.
+- Na tabela `vinculos`, nenhum dos 1.664 dependentes tem plano diferente do titular (coerente com a cl. 5.2 da Aurora).
+- Pela leitura "volume" da cl. 7.1, a Delta com 5.001 vidas paga R$ 4.991 a menos que com 5.000. A propriedade "mais vidas nunca baixa a nota" vale para todos os contratos menos esse degrau.
+- Na base real, o desempate do dia da transferência na Cedro (destino ou ordem de CNPJ) não muda nenhum número; contar pessoas ou vínculos na Estrela também não.
+- O modelo do processo atual reproduz 27 das 28 linhas emitidas; a NF-01187 difere em exatamente −R$ 2.505 (499 cobrados, 332 na foto).
+
+**HIPÓTESES**
+- H-lote: lote = origem + cliente + dia de processamento. Em produção o lote vem do upload.
+- H-anulacao continua pendente; o seed usa marcadores no lugar de quem pediu e quem aprovou, porque a base não registra isso.
+- Nova: no dia da transferência, a vida da Cedro conta na empresa de destino.
+- Explicitada: a Faro arredonda no total, não por vida.
+- O corte "dia útil anterior" só pula fins de semana; feriados entram quando houver calendário.
+
+**DECISÕES**
+- D1-1: só parâmetro em hipótese pode ser trocado no cálculo, e só por uma alternativa listada. Cálculo com hipótese sai com `definitivo = False`.
+- D1-2: a anulação é por lote, com dois nomes, e tem reversão. As duas valem a partir de `conhecido_em`.
+- D1-3: o detector só pontua e explica; anular continua sendo ato humano (DA-2).
+- D1-4: o motor é uma função pura que devolve linhas, memória, hipóteses usadas, hash do que podia ver e hash do resultado.
+- D1-5: a compensação da Bravo é uma função separada que guarda devido, cobrado e efetivo; a identidade 4.4 + correção = efetivo − cobrado está testada.
+- D1-6: contratos em YAML e leitura direta do SQLite do kit. Banco próprio e API ficam para o D3, quando houver escrita.
+- D1-7: o corte permitido (rateio "máximo por empresa" da Cedro) não foi necessário; está implementado e testado.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA escreveu o código e os testes. Quem decide os números é o código, conferido por três caminhos independentes: testes por cláusula em bases pequenas feitas à mão, propriedades em bases aleatórias e a comparação com o protótipo do v2 na base real.
+
+## Próxima etapa
+
+D2 do plano: memória de cálculo completa (vidas e eventos por trás de cada número), conciliação v2 sobre o motor novo e fechamento com hash congelado.
+
+# Etapa Repositório (05/12/2026): o case passa a viver no GitHub
+
+## Prompt 5 do PH (05/12/2026 10:50 BRT, na íntegra)
+
+```
+Espera, criei esse repositório (https://github.com/phfarath/case-medipreco) vamos atualizando lá
+```
+
+## O que a IA fez
+
+| Passo | O que foi feito | Como foi verificado |
+|---|---|---|
+| R.1 | Conectou o repositório `phfarath/case-medipreco` à sessão e conferiu que ele é **privado** e só tinha o commit inicial | API do GitHub (`private: true`) |
+| R.2 | Subiu `app/`, `scripts/`, `saidas/`, `analise.md`, `refinamento-v2.md` e este diário, sem caches do Python | `git status` limpo; os 632 testes rodam a partir do clone quando `input/` está presente |
+| R.3 | Deixou `input/` (PDFs do case e base com ids pseudonimizados) fora do repositório até o PH decidir | `.gitignore` explica o motivo |
+
+## Decisões
+
+- **DR-1:** daqui em diante, cada etapa termina com um commit no `main` do repositório, além dos arquivos da pasta do projeto.
+- **DR-2:** os dados do processo seletivo (`input/`) só entram no repositório com o sim explícito do PH. Motivo: são material do processo seletivo e, pela LGPD, ids pseudonimizados continuam sendo dado pessoal. O repositório ser privado reduz o risco, mas a decisão é dele.
+- **DR-3:** o diário de trabalho interno da IA (notas de sessão) não vai para o repositório; o registro oficial é este documento.

@@ -1,0 +1,68 @@
+Linha (cliente comp chave nota) | C cobrado | E_exec | D_metodo | D_janela | (R_emis) | D_retro | (R_hoje)   [faixa de hipóteses quando varia]
+Aurora Logís 2026-08 Base     NF-01194 |    5235.00 |       0.00 |       0.00 |       0.00 | (   5235.00) |       0.00 | (   5235.00)  D_retro∈[-7.50;0.00]
+Aurora Logís 2026-08 Plus     NF-01194 |    2124.00 |       0.00 |       0.00 |       0.00 | (   2124.00) |       0.00 | (   2124.00)  
+Aurora Logís 2026-09 Base     NF-01250 |    5257.50 |       0.00 |       0.00 |      15.00 | (   5272.50) |       0.00 | (   5272.50)  
+Aurora Logís 2026-09 Plus     NF-01250 |    2124.00 |       0.00 |       0.00 |       0.00 | (   2124.00) |       0.00 | (   2124.00)  
+Aurora Logís 2026-10 Base     NF-01306 |    4110.00 |       0.00 |       0.00 |     -37.50 | (   4072.50) |       0.00 | (   4072.50)  D_janela∈[-52.50;-37.50]
+Aurora Logís 2026-10 Plus     NF-01306 |    2268.00 |       0.00 |       0.00 |    -108.00 | (   2160.00) |       0.00 | (   2160.00)  
+Bravo Tecnol 2026-08 nota     NF-01180 |    4815.00 |       0.00 |       0.00 |       0.00 | (   4815.00) |       0.00 | (   4815.00)  
+Bravo Tecnol 2026-09 nota     NF-01187 |    7485.00 |   -2505.00 |       0.00 |      15.00 | (   4995.00) |      15.00 | (   5010.00)  
+Bravo Tecnol 2026-10 nota     NF-01243 |    5055.00 |       0.00 |       0.00 |     -15.00 | (   5040.00) |       0.00 | (   5040.00)  D_janela∈[-15.00;0.00]
+Bravo Tecnol 2026-11 nota     NF-01299 |    5205.00 |       0.00 |       0.00 |      15.00 | (   5220.00) |       0.00 | (   5220.00)  
+Delta Benefí 2026-08 nota     NF-01201 |   45459.00 |       0.00 |       0.00 |       0.00 | (  45459.00) |    2061.00 | (  47520.00)  D_metodo∈[0.00;5000.00] D_retro∈[2061.00;7461.00]
+Delta Benefí 2026-09 nota     NF-01257 |   49410.00 |       0.00 |     180.00 |       0.00 | (  49590.00) |   -3555.00 | (  46035.00)  D_metodo∈[90.00;180.00] D_retro∈[-3555.00;6854.00]
+Delta Benefí 2026-10 nota     NF-01313 |   48920.00 |       0.00 |     210.00 |       0.00 | (  49130.00) |   -3635.00 | (  45495.00)  D_metodo∈[140.00;5697.00] D_retro∈[-3635.00;1372.00]
+Estrela Indú 2026-08 nota     NF-01208 |    4778.50 |       0.00 |       0.00 |       0.00 | (   4778.50) |      -9.50 | (   4769.00)  
+Estrela Indú 2026-09 nota     NF-01264 |    4835.50 |       0.00 |       0.00 |       0.00 | (   4835.50) |      38.00 | (   4873.50)  D_retro∈[38.00;66.50]
+Estrela Indú 2026-10 nota     NF-01320 |    4845.00 |       0.00 |       0.00 |       0.00 | (   4845.00) |     -95.00 | (   4750.00)  
+Faro Serviço 2026-08 nota     NF-01215 |    2926.00 |       0.00 |      -4.61 |      -1.78 | (   2919.61) |       0.71 | (   2920.32)  D_metodo∈[-9.58;0.37] D_janela∈[-3.90;0.36] D_retro∈[0.35;0.74]
+Faro Serviço 2026-09 nota     NF-01271 |    2838.00 |       0.00 |       4.77 |       0.00 | (   2842.77) |       0.00 | (   2842.77)  D_metodo∈[-1.83;4.77] D_janela∈[-1.10;0.00]
+Faro Serviço 2026-10 nota     NF-01327 |    2871.00 |       0.00 |      -1.42 |       5.32 | (   2874.90) |       1.07 | (   2875.97)  D_metodo∈[-6.39;4.03] D_janela∈[3.91;6.97] D_retro∈[1.06;1.10]
+Grupo Cedro  2026-08 /0001-95 NF-01222 |    3448.00 |       0.00 |     120.00 |       0.00 | (   3568.00) |       0.00 | (   3568.00)  
+Grupo Cedro  2026-08 /0001-32 NF-01229 |    2912.00 |       0.00 |      72.00 |       0.00 | (   2984.00) |       0.00 | (   2984.00)  
+Grupo Cedro  2026-08 /0001-70 NF-01236 |    1384.00 |       0.00 |      40.00 |       0.00 | (   1424.00) |       0.00 | (   1424.00)  D_metodo∈[40.00;72.00]
+Grupo Cedro  2026-09 /0001-95 NF-01278 |    3440.00 |       0.00 |      -8.00 |       0.00 | (   3432.00) |       0.00 | (   3432.00)  D_metodo∈[-8.00;8.00]
+Grupo Cedro  2026-09 /0001-32 NF-01285 |    2856.00 |       0.00 |      32.00 |       0.00 | (   2888.00) |       0.00 | (   2888.00)  D_metodo∈[32.00;40.00]
+Grupo Cedro  2026-09 /0001-70 NF-01292 |    1392.00 |       0.00 |       8.00 |       0.00 | (   1400.00) |       0.00 | (   1400.00)  D_metodo∈[-24.00;8.00] D_janela∈[0.00;16.00] D_retro∈[0.00;24.00]
+Grupo Cedro  2026-10 /0001-95 NF-01334 |    3352.00 |       0.00 |      24.00 |       0.00 | (   3376.00) |       0.00 | (   3376.00)  D_metodo∈[16.00;32.00]
+Grupo Cedro  2026-10 /0001-32 NF-01341 |    1840.00 |       0.00 |    1024.00 |       0.00 | (   2864.00) |       0.00 | (   2864.00)  D_metodo∈[1000.00;1032.00]
+Grupo Cedro  2026-10 /0001-70 NF-01348 |    2376.00 |       0.00 |    -920.00 |       0.00 | (   1456.00) |       0.00 | (   1456.00)  D_metodo∈[-920.00;32.00] D_janela∈[0.00;8.00]
+
+AGREGADO (hipóteses-padrão: saida=incl, corte=dia26, faixa=volume, divisor=dias_mes, rateio=dia_do_maximo, contagem_cedro=pessoas, anulacao=confirmada)
+componente | líquido | a cobrar (+) | a devolver (-) | bruto |linhas| linhas afetadas
+E_exec     |   -2505.00 |       0.00 |   -2505.00 |    2505.00 | 1
+D_metodo   |     780.74 |    1714.77 |    -934.03 |    2648.80 | 14
+D_janela   |    -111.96 |      50.32 |    -162.28 |     212.60 | 8
+D_retro    |   -5178.72 |    2115.78 |   -7294.50 |    9410.28 | 9
+TOTAL_emis |   -1836.22 |    1748.67 |   -3584.89 |    5333.56 | 20
+TOTAL_hoje |   -7014.94 |    3458.74 |  -10473.68 |   13932.42 | 24
+Total cobrado: 233561.50 | Σ R_emis: 231725.28 | Σ R_hoje: 226546.56
+
+POR CLIENTE (líquido / bruto) de R_emis - C:
+  Aurora Logística   emissão: líq    -130.50 bruto     160.50 | retro: líq      0.00 bruto      0.00
+  Bravo Tecnologia   emissão: líq   -2490.00 bruto    2520.00 | retro: líq     15.00 bruto     15.00
+  Delta Benefícios   emissão: líq     390.00 bruto     390.00 | retro: líq  -5129.00 bruto   9251.00
+  Faro Serviços      emissão: líq       2.28 bruto      15.06 | retro: líq      1.78 bruto      1.78
+  Estrela Indústria  emissão: líq       0.00 bruto       0.00 | retro: líq    -66.50 bruto    142.50
+  Grupo Cedro        emissão: líq     392.00 bruto    2248.00 | retro: líq      0.00 bruto      0.00
+
+FAIXA POR CLIENTE (cenários coerentes de hipóteses): R_emis - C e R_hoje - C, líquido e bruto por linha
+  Aurora Logística   emissão líq [  -145.50;  -130.50] bruto [   160.50;   175.50] | hoje líq [  -153.00;  -130.50] bruto [   160.50;   183.00]  (4 cenários)
+  Bravo Tecnologia   emissão líq [ -2490.00; -2475.00] bruto [  2505.00;  2520.00] | hoje líq [ -2475.00; -2460.00] bruto [  2490.00;  2505.00]  (4 cenários)
+  Delta Benefícios   emissão líq [   230.00; 10877.00] bruto [   230.00; 10877.00] | hoje líq [ -4883.00; 26461.00] bruto [  8861.00; 26461.00]  (8 cenários)
+  Faro Serviços      emissão líq [   -18.89;    16.50] bruto [    13.93;    18.89] | hoje líq [   -17.48;    18.34] bruto [    14.30;    18.34]  (4 cenários)
+  Estrela Indústria  emissão líq [     0.00;     0.00] bruto [     0.00;     0.00] | hoje líq [   -66.50;   -38.00] bruto [   142.50;   171.00]  (4 cenários)
+  Grupo Cedro        emissão líq [   368.00;  1432.00] bruto [  1328.00;  2256.00] | hoje líq [   368.00;  1448.00] bruto [  1328.00;  2256.00]  (8 cenários)
+  TOTAL emis_liq [-2056.39;9720.00] | emis_bruto [4237.43;15847.39] | hoje_liq [-7226.98;25298.84] | hoje_bruto [12996.30;31594.34]
+
+COMPONENTES OBJETIVOS (mesmo valor em toda a grade de hipóteses do cliente, ≠ 0):
+  Aurora Logís 2026-09 Base NF-01250 D_janela = 15.00
+  Aurora Logís 2026-10 Plus NF-01306 D_janela = -108.00
+  Bravo Tecnol 2026-09 nota NF-01187 E_exec = -2505.00
+  Bravo Tecnol 2026-09 nota NF-01187 D_janela = 15.00
+  Bravo Tecnol 2026-09 nota NF-01187 D_retro = 15.00
+  Bravo Tecnol 2026-11 nota NF-01299 D_janela = 15.00
+  Estrela Indú 2026-08 nota NF-01208 D_retro = -9.50
+  Estrela Indú 2026-10 nota NF-01320 D_retro = -95.00
+  Grupo Cedro 2026-08 /0001-95 NF-01222 D_metodo = 120.00
+  Grupo Cedro 2026-08 /0001-32 NF-01229 D_metodo = 72.00

@@ -1,0 +1,13 @@
+contrato_id: CT-DELTA
+cliente: Delta Benefícios
+versao: 1
+tipo_regra: presenca_mes_faixa
+cnpjs: ["60.184.533/0001-10"]
+faturamento: nota_unica
+tomadores: [{cnpj: "60.184.533/0001-10"}]
+emissao: {valor: "primeiro dia útil do mês seguinte", status: confirmado, fonte: "cl. 7.4"}
+params:
+  faixas: {valor: [{ate: 5000, preco: "10.00"}, {ate: 10000, preco: "9.00"}, {ate: null, preco: "8.00"}], status: confirmado, fonte: "cl. 7.1"}
+  faixa: {valor: volume, status: hipotese, alternativas: [volume, progressiva], fonte: "cl. 7.1 não diz se a faixa vale para todas as vidas ou só para as que excedem", nota: "Por volume, 5.001 vidas custam menos que 5.000 (degrau)."}
+  presenca_minima_dias: {valor: 1, status: confirmado, fonte: "cl. 7.2 (mensalidade cheia com 1 dia ativo)"}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

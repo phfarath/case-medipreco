@@ -1,0 +1,27 @@
+1. Contagens: entradas 600 pessoas 600 | saídas 600 pessoas 600
+   mesmo conjunto de pessoas? True | só na entrada: 0 | só na saída: 0
+   timestamps distintos das entradas: [('2026-10-07 10:31:00', 4), ('2026-10-07 10:31:01', 4), ('2026-10-07 10:31:02', 4), ('2026-10-07 10:31:03', 4), ('2026-10-07 10:31:04', 4)]
+   timestamps distintos das saídas: [('2026-10-09 16:05:00', 4), ('2026-10-09 16:05:01', 4), ('2026-10-09 16:05:02', 4), ('2026-10-09 16:05:03', 4), ('2026-10-09 16:05:04', 4)]
+   origem entradas: Counter({'carga_rh': 600}) | origem saídas: Counter({'suporte_medipreco': 600})
+   data_informada das saídas: Counter({'2026-10-07': 600})
+   data_informada das entradas: min 2024-01-01 max 2026-06-19 | antes de 2026-06-01: 586 | entre 06/2026 e 10/2026: 14
+2. Tipo das pessoas: Counter({'titular': 600})
+   dependentes cujo titular está no mesmo lote: 0 de 0
+3. Eventos dessas pessoas em outros CNPJs: nenhum
+   nº de eventos por pessoa (toda a base): {2: 600}
+   pessoas com evento antes de 07/10: 0 | com evento depois de 09/10: 0
+4. Dias com processamento na Delta desde 06/2026 (dia, origem: eventos):
+    ('2026-06-03', 'carga_rh') 45
+    ('2026-07-03', 'carga_rh') 393
+    ('2026-08-03', 'carga_rh') 411
+    ('2026-09-03', 'carga_rh') 608
+    ('2026-10-05', 'carga_rh') 377
+    ('2026-10-07', 'carga_rh') 600
+    ('2026-10-09', 'suporte_medipreco') 600
+    ('2026-11-03', 'carga_rh') 300
+5. Pessoas do lote de 07/10 que estavam no arquivo de 05/10: 0
+   pessoas do lote já ativas na Delta antes da carga: 0
+6. Efeito se NÃO anular, regra "ativo >= 1 dia" (vigência pela data_informada, conhecimento de hoje):
+    2026-08 vidas do lote que entrariam na cobrança: 600
+    2026-09 vidas do lote que entrariam na cobrança: 600
+    2026-10 vidas do lote que entrariam na cobrança: 600

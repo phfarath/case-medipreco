@@ -1,0 +1,567 @@
+[
+ {
+  "cliente": "Aurora Logística",
+  "competencia": "2026-08",
+  "cobrado": "7359.0",
+  "qtd_cobrada": 875,
+  "A": "7359.00",
+  "qA": 875,
+  "B": "7359.00",
+  "qB": 875,
+  "memoria": [
+   "Cl. 5.3: posição da base no dia 2026-08-26; cl. 5.1: valor por vida conforme o plano",
+   "Base: 698 vidas x R$ 7.50 = R$ 5235.00",
+   "Plus: 177 vidas x R$ 12.00 = R$ 2124.00"
+  ],
+  "itens": [
+   [
+    "41.220.871/0001-16",
+    "Plano Base",
+    "vidas",
+    698,
+    "7.50",
+    "5235.00"
+   ],
+   [
+    "41.220.871/0001-16",
+    "Plano Plus",
+    "vidas",
+    177,
+    "12.00",
+    "2124.00"
+   ]
+  ],
+  "B0": "7359.00",
+  "qB0": 875
+ },
+ {
+  "cliente": "Aurora Logística",
+  "competencia": "2026-09",
+  "cobrado": "7381.5",
+  "qtd_cobrada": 878,
+  "A": "7381.50",
+  "qA": 878,
+  "B": "7396.50",
+  "qB": 880,
+  "memoria": [
+   "Cl. 5.3: posição da base no dia 2026-09-26; cl. 5.1: valor por vida conforme o plano",
+   "Base: 703 vidas x R$ 7.50 = R$ 5272.50",
+   "Plus: 177 vidas x R$ 12.00 = R$ 2124.00"
+  ],
+  "itens": [
+   [
+    "41.220.871/0001-16",
+    "Plano Base",
+    "vidas",
+    703,
+    "7.50",
+    "5272.50"
+   ],
+   [
+    "41.220.871/0001-16",
+    "Plano Plus",
+    "vidas",
+    177,
+    "12.00",
+    "2124.00"
+   ]
+  ],
+  "B0": "7396.50",
+  "qB0": 880
+ },
+ {
+  "cliente": "Aurora Logística",
+  "competencia": "2026-10",
+  "cobrado": "6378.0",
+  "qtd_cobrada": 737,
+  "A": "6378.00",
+  "qA": 737,
+  "B": "6232.50",
+  "qB": 723,
+  "memoria": [
+   "Cl. 5.3: posição da base no dia 2026-10-26; cl. 5.1: valor por vida conforme o plano",
+   "Base: 543 vidas x R$ 7.50 = R$ 4072.50",
+   "Plus: 180 vidas x R$ 12.00 = R$ 2160.00"
+  ],
+  "itens": [
+   [
+    "41.220.871/0001-16",
+    "Plano Base",
+    "vidas",
+    543,
+    "7.50",
+    "4072.50"
+   ],
+   [
+    "41.220.871/0001-16",
+    "Plano Plus",
+    "vidas",
+    180,
+    "12.00",
+    "2160.00"
+   ]
+  ],
+  "B0": "6232.50",
+  "qB0": 723
+ },
+ {
+  "cliente": "Bravo Tecnologia",
+  "competencia": "2026-08",
+  "cobrado": "4815.0",
+  "qtd_cobrada": 321,
+  "A": "4815.00",
+  "qA": 321,
+  "B": "4815.00",
+  "qB": 321,
+  "memoria": [
+   "Cl. 4.3: titulares ativos em 2026-07-26 = 321; cl. 4.1: 321 x R$ 15,00"
+  ],
+  "itens": [
+   [
+    "52.907.316/0001-75",
+    "Mensalidade antecipada",
+    "titulares",
+    321,
+    "15.00",
+    "4815.00"
+   ]
+  ],
+  "B0": "4815.00",
+  "qB0": 321
+ },
+ {
+  "cliente": "Bravo Tecnologia",
+  "competencia": "2026-09",
+  "cobrado": "7485.0",
+  "qtd_cobrada": 499,
+  "A": "4980.00",
+  "qA": 332,
+  "B": "5010.00",
+  "qB": 334,
+  "memoria": [
+   "Cl. 4.3: titulares ativos em 2026-08-26 = 334; cl. 4.1: 334 x R$ 15,00"
+  ],
+  "itens": [
+   [
+    "52.907.316/0001-75",
+    "Mensalidade antecipada",
+    "titulares",
+    334,
+    "15.00",
+    "5010.00"
+   ]
+  ],
+  "B0": "5010.00",
+  "qB0": 334
+ },
+ {
+  "cliente": "Bravo Tecnologia",
+  "competencia": "2026-10",
+  "cobrado": "5055.0",
+  "qtd_cobrada": 337,
+  "A": "5055.00",
+  "qA": 337,
+  "B": "5040.00",
+  "qB": 336,
+  "memoria": [
+   "Cl. 4.3: titulares ativos em 2026-09-26 = 336; cl. 4.1: 336 x R$ 15,00"
+  ],
+  "itens": [
+   [
+    "52.907.316/0001-75",
+    "Mensalidade antecipada",
+    "titulares",
+    336,
+    "15.00",
+    "5040.00"
+   ]
+  ],
+  "B0": "5040.00",
+  "qB0": 336
+ },
+ {
+  "cliente": "Bravo Tecnologia",
+  "competencia": "2026-11",
+  "cobrado": "5205.0",
+  "qtd_cobrada": 347,
+  "A": "5205.00",
+  "qA": 347,
+  "B": "5220.00",
+  "qB": 348,
+  "memoria": [
+   "Cl. 4.3: titulares ativos em 2026-10-26 = 348; cl. 4.1: 348 x R$ 15,00"
+  ],
+  "itens": [
+   [
+    "52.907.316/0001-75",
+    "Mensalidade antecipada",
+    "titulares",
+    348,
+    "15.00",
+    "5220.00"
+   ]
+  ],
+  "B0": "5220.00",
+  "qB0": 348
+ },
+ {
+  "cliente": "Delta Benefícios",
+  "competencia": "2026-08",
+  "cobrado": "45459.0",
+  "qtd_cobrada": 5051,
+  "A": "45459.00",
+  "qA": 5051,
+  "B": "47520.00",
+  "qB": 5280,
+  "memoria": [
+   "Cl. 7.2: 5280 vidas ativas ao menos 1 dia em 2026-08",
+   "Cl. 7.1 (faixa por volume): 5280 x R$ 9.00"
+  ],
+  "itens": [
+   [
+    "60.184.533/0001-10",
+    "Mensalidade",
+    "vidas",
+    5280,
+    "9.00",
+    "47520.00"
+   ]
+  ],
+  "B0": "52920.00",
+  "qB0": 5880
+ },
+ {
+  "cliente": "Delta Benefícios",
+  "competencia": "2026-09",
+  "cobrado": "49410.0",
+  "qtd_cobrada": 4941,
+  "A": "49590.00",
+  "qA": 4959,
+  "B": "46035.00",
+  "qB": 5115,
+  "memoria": [
+   "Cl. 7.2: 5115 vidas ativas ao menos 1 dia em 2026-09",
+   "Cl. 7.1 (faixa por volume): 5115 x R$ 9.00"
+  ],
+  "itens": [
+   [
+    "60.184.533/0001-10",
+    "Mensalidade",
+    "vidas",
+    5115,
+    "9.00",
+    "46035.00"
+   ]
+  ],
+  "B0": "51435.00",
+  "qB0": 5715
+ },
+ {
+  "cliente": "Delta Benefícios",
+  "competencia": "2026-10",
+  "cobrado": "48920.0",
+  "qtd_cobrada": 4892,
+  "A": "49130.00",
+  "qA": 4913,
+  "B": "45495.00",
+  "qB": 5055,
+  "memoria": [
+   "Cl. 7.2: 5055 vidas ativas ao menos 1 dia em 2026-10",
+   "Cl. 7.1 (faixa por volume): 5055 x R$ 9.00"
+  ],
+  "itens": [
+   [
+    "60.184.533/0001-10",
+    "Mensalidade",
+    "vidas",
+    5055,
+    "9.00",
+    "45495.00"
+   ]
+  ],
+  "B0": "50895.00",
+  "qB0": 5655
+ },
+ {
+  "cliente": "Estrela Indústria",
+  "competencia": "2026-08",
+  "cobrado": "4778.5",
+  "qtd_cobrada": 503,
+  "A": "4778.50",
+  "qA": 503,
+  "B": "4769.00",
+  "qB": 502,
+  "memoria": [
+   "Cl. 5.1: vidas da matriz e da filial em 2026-08-26 = 502",
+   "Cl. 5.2: mínimo de 500 vidas -> cobradas 502"
+  ],
+  "itens": [
+   [
+    "27.645.190/0001-60",
+    "Mensalidade",
+    "vidas",
+    502,
+    "9.50",
+    "4769.00"
+   ]
+  ],
+  "B0": "4769.00",
+  "qB0": 502
+ },
+ {
+  "cliente": "Estrela Indústria",
+  "competencia": "2026-09",
+  "cobrado": "4835.5",
+  "qtd_cobrada": 509,
+  "A": "4835.50",
+  "qA": 509,
+  "B": "4873.50",
+  "qB": 513,
+  "memoria": [
+   "Cl. 5.1: vidas da matriz e da filial em 2026-09-26 = 513",
+   "Cl. 5.2: mínimo de 500 vidas -> cobradas 513"
+  ],
+  "itens": [
+   [
+    "27.645.190/0001-60",
+    "Mensalidade",
+    "vidas",
+    513,
+    "9.50",
+    "4873.50"
+   ]
+  ],
+  "B0": "4873.50",
+  "qB0": 513
+ },
+ {
+  "cliente": "Estrela Indústria",
+  "competencia": "2026-10",
+  "cobrado": "4845.0",
+  "qtd_cobrada": 510,
+  "A": "4845.00",
+  "qA": 510,
+  "B": "4750.00",
+  "qB": 500,
+  "memoria": [
+   "Cl. 5.1: vidas da matriz e da filial em 2026-10-26 = 479",
+   "Cl. 5.2: mínimo de 500 vidas -> cobradas 500"
+  ],
+  "itens": [
+   [
+    "27.645.190/0001-60",
+    "Mensalidade",
+    "vidas",
+    500,
+    "9.50",
+    "4750.00"
+   ]
+  ],
+  "B0": "4750.00",
+  "qB0": 500
+ },
+ {
+  "cliente": "Faro Serviços",
+  "competencia": "2026-08",
+  "cobrado": "2926.0",
+  "qtd_cobrada": 266,
+  "A": "2921.39",
+  "qA": 8233,
+  "B": "2920.32",
+  "qB": 8230,
+  "memoria": [
+   "Cl. 4.2: 8230 vidas-dia / 31 dias x R$ 11,00 = R$ 2920.32 (246 vidas no mês cheio, 37 parciais)"
+  ],
+  "itens": [
+   [
+    "71.403.268/0001-22",
+    "Mensalidade pró-rata",
+    "vidas-dia",
+    8230,
+    "11.00",
+    "2920.32"
+   ]
+  ],
+  "B0": "2920.32",
+  "qB0": 8230
+ },
+ {
+  "cliente": "Faro Serviços",
+  "competencia": "2026-09",
+  "cobrado": "2838.0",
+  "qtd_cobrada": 258,
+  "A": "2842.77",
+  "qA": 7753,
+  "B": "2842.77",
+  "qB": 7753,
+  "memoria": [
+   "Cl. 4.2: 7753 vidas-dia / 30 dias x R$ 11,00 = R$ 2842.77 (243 vidas no mês cheio, 34 parciais)"
+  ],
+  "itens": [
+   [
+    "71.403.268/0001-22",
+    "Mensalidade pró-rata",
+    "vidas-dia",
+    7753,
+    "11.00",
+    "2842.77"
+   ]
+  ],
+  "B0": "2842.77",
+  "qB0": 7753
+ },
+ {
+  "cliente": "Faro Serviços",
+  "competencia": "2026-10",
+  "cobrado": "2871.0",
+  "qtd_cobrada": 261,
+  "A": "2869.58",
+  "qA": 8087,
+  "B": "2875.97",
+  "qB": 8105,
+  "memoria": [
+   "Cl. 4.2: 8105 vidas-dia / 31 dias x R$ 11,00 = R$ 2875.97 (242 vidas no mês cheio, 38 parciais)"
+  ],
+  "itens": [
+   [
+    "71.403.268/0001-22",
+    "Mensalidade pró-rata",
+    "vidas-dia",
+    8105,
+    "11.00",
+    "2875.97"
+   ]
+  ],
+  "B0": "2875.97",
+  "qB0": 8105
+ },
+ {
+  "cliente": "Grupo Cedro",
+  "competencia": "2026-08",
+  "cobrado": "7744.0",
+  "qtd_cobrada": 968,
+  "A": "7976",
+  "qA": 997,
+  "B": "7976",
+  "qB": 997,
+  "memoria": [
+   "Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 997 em 2026-08-01",
+   "Total R$ 7976.00",
+   "Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=446, 33.722.817/0001-32=373, 33.727.529/0001-70=178"
+  ],
+  "itens": [
+   [
+    "33.718.402/0001-95",
+    "Mensalidade (rateio)",
+    "vidas",
+    446,
+    "8.00",
+    "3568"
+   ],
+   [
+    "33.722.817/0001-32",
+    "Mensalidade (rateio)",
+    "vidas",
+    373,
+    "8.00",
+    "2984"
+   ],
+   [
+    "33.727.529/0001-70",
+    "Mensalidade (rateio)",
+    "vidas",
+    178,
+    "8.00",
+    "1424"
+   ]
+  ],
+  "B0": "7976",
+  "qB0": 997
+ },
+ {
+  "cliente": "Grupo Cedro",
+  "competencia": "2026-09",
+  "cobrado": "7688.0",
+  "qtd_cobrada": 961,
+  "A": "7720",
+  "qA": 965,
+  "B": "7720",
+  "qB": 965,
+  "memoria": [
+   "Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 965 em 2026-09-11",
+   "Total R$ 7720.00",
+   "Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=429, 33.722.817/0001-32=361, 33.727.529/0001-70=175"
+  ],
+  "itens": [
+   [
+    "33.718.402/0001-95",
+    "Mensalidade (rateio)",
+    "vidas",
+    429,
+    "8.00",
+    "3432"
+   ],
+   [
+    "33.722.817/0001-32",
+    "Mensalidade (rateio)",
+    "vidas",
+    361,
+    "8.00",
+    "2888"
+   ],
+   [
+    "33.727.529/0001-70",
+    "Mensalidade (rateio)",
+    "vidas",
+    175,
+    "8.00",
+    "1400"
+   ]
+  ],
+  "B0": "7720",
+  "qB0": 965
+ },
+ {
+  "cliente": "Grupo Cedro",
+  "competencia": "2026-10",
+  "cobrado": "7568.0",
+  "qtd_cobrada": 946,
+  "A": "7696",
+  "qA": 962,
+  "B": "7696",
+  "qB": 962,
+  "memoria": [
+   "Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 962 em 2026-10-02",
+   "Total R$ 7696.00",
+   "Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=422, 33.722.817/0001-32=358, 33.727.529/0001-70=182"
+  ],
+  "itens": [
+   [
+    "33.718.402/0001-95",
+    "Mensalidade (rateio)",
+    "vidas",
+    422,
+    "8.00",
+    "3376"
+   ],
+   [
+    "33.722.817/0001-32",
+    "Mensalidade (rateio)",
+    "vidas",
+    358,
+    "8.00",
+    "2864"
+   ],
+   [
+    "33.727.529/0001-70",
+    "Mensalidade (rateio)",
+    "vidas",
+    182,
+    "8.00",
+    "1456"
+   ]
+  ],
+  "B0": "7696",
+  "qB0": 962
+ }
+]

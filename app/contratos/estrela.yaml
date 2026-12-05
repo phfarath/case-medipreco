@@ -1,0 +1,15 @@
+contrato_id: CT-ESTRELA
+cliente: Estrela Indústria
+versao: 1
+tipo_regra: foto_dia
+cnpjs: ["27.645.190/0001-60", "27.645.190/0002-41"]
+faturamento: nota_unica
+tomadores: [{cnpj: "27.645.190/0001-60", papel: matriz}]
+emissao: {valor: "nota única contra a matriz, primeiro dia útil", status: confirmado, fonte: "cl. 5.4"}
+params:
+  precos: {valor: {"*": "9.50"}, status: confirmado, fonte: "cl. 5.1 (matriz + filial)"}
+  dia_apuracao: {valor: 26, status: confirmado, fonte: "cl. 5.1"}
+  corte: {valor: dia26, status: hipotese, alternativas: [dia26, util_anterior], fonte: "cl. 5.1 não trata dia 26 em fim de semana"}
+  minimo_vidas: {valor: 500, status: confirmado, fonte: "cl. 5.2"}
+  prazo_aviso_dias_uteis: {valor: 5, status: confirmado, fonte: "cl. 5.3", nota: "Ainda não usado no cálculo: efeito de aviso fora do prazo não está escrito (não inventar)."}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

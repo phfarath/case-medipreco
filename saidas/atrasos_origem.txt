@@ -1,0 +1,21 @@
+Por origem e tipo (dias úteis entre a data informada e o processamento):
+  carga_rh           entrada  n= 1418 mediana=  7.0 p90=  19 >5du= 56.0% retro(>0)= 97.2% futuro(<0)=  0.0%
+  carga_rh           saida    n= 1876 mediana=  4.0 p90=  18 >5du= 46.2% retro(>0)= 94.1% futuro(<0)=  0.0%
+  portal_rh          entrada  n=  265 mediana=  0.0 p90=   3 >5du=  0.0% retro(>0)= 31.7% futuro(<0)=  0.0%
+  portal_rh          saida    n=  148 mediana=  0.0 p90=   2 >5du=  0.0% retro(>0)= 30.4% futuro(<0)=  0.0%
+
+Origem por cliente (nº de eventos):
+  Aurora Logística   {'carga_rh': 389}
+  Bravo Tecnologia   {'portal_rh': 196}
+  Delta Benefícios   {'carga_rh': 2134}
+  Estrela Indústria  {'carga_rh': 176}
+  Faro Serviços      {'portal_rh': 217}
+  Grupo Cedro        {'carga_rh': 595}
+
+Cliente x origem:
+  Aurora Logística   carga_rh           n=  389 mediana=  2.0 p90=   4 >5du=  0.0% retro(>0)= 77.1% futuro(<0)=  0.0%
+  Bravo Tecnologia   portal_rh          n=  196 mediana=  0.0 p90=   2 >5du=  0.0% retro(>0)= 31.1% futuro(<0)=  0.0%
+  Delta Benefícios   carga_rh           n= 2134 mediana= 10.0 p90=  20 >5du= 71.5% retro(>0)=100.0% futuro(<0)=  0.0%
+  Estrela Indústria  carga_rh           n=  176 mediana= 13.0 p90=  19 >5du= 76.7% retro(>0)=100.0% futuro(<0)=  0.0%
+  Faro Serviços      portal_rh          n=  217 mediana=  0.0 p90=   3 >5du=  0.0% retro(>0)= 31.3% futuro(<0)=  0.0%
+  Grupo Cedro        carga_rh           n=  595 mediana=  2.0 p90=   4 >5du=  0.0% retro(>0)= 89.9% futuro(<0)=  0.0%

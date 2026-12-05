@@ -1,0 +1,9 @@
+comp | nota | cobrado q | antecipado devido q (cl.4.3, conhecimento na emissão) | erro de execução R$ | K usado p/ efetivo | efetivo dia26 / algum dia / pró-rata | comp. 4.4 R$ (dia26 / algum dia / pró-rata) | nota que deveria compensar
+2026-08 | NF-01180 | 321 | 321 | 0.00 | 2026-09-28 | 334 / 343 / 329.26 | 195.00 / 330.00 / 123.87 | NF-01243 (já emitida, sem a linha)
+2026-09 | NF-01187 | 499 | 333 | -2490.00 | 2026-10-27 | 336 / 342 / 334.47 | 45.00 / 135.00 / 22.00 | NF-01299 (já emitida, sem a linha)
+2026-10 | NF-01243 | 337 | 336 | -15.00 | 2026-11-13 | 348 / 358 / 343.10 | 180.00 / 330.00 / 106.45 | nota emitida em 27/11 (futura)
+2026-11 | NF-01299 | 347 | 348 | 15.00 | mês ainda não terminou na extração: efetivo não apurável | - | nota emitida em 27/12 (futura)
+
+Set/26: compensação 4.4 contra o antecipado DEVIDO (333) + correção do erro = R$ -2445.00 (igual a efetivo - cobrado = R$ -2445.00).
+Set/26: compensação 4.4 calculada contra o COBRADO (499) + correção do erro à parte = R$ -4935.00  <-- devolve o erro de R$ 2.505 duas vezes.
+Linhas de compensação existentes nas notas da Bravo: ['Mensalidade', 'Mensalidade', 'Mensalidade', 'Mensalidade']

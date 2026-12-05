@@ -1,0 +1,13 @@
+contrato_id: CT-FARO
+cliente: Faro Serviços
+versao: 1
+tipo_regra: pro_rata
+cnpjs: ["71.403.268/0001-22"]
+faturamento: nota_unica
+tomadores: [{cnpj: "71.403.268/0001-22"}]
+emissao: {valor: "primeiro dia útil do mês seguinte", status: confirmado, fonte: "cl. 4.3"}
+params:
+  preco: {valor: "11.00", status: confirmado, fonte: "cl. 4.1"}
+  divisor: {valor: dias_mes, status: hipotese, alternativas: [dias_mes, "30"], fonte: "cl. 4.2 'pró-rata dia' não fixa o divisor"}
+  arredondamento: {valor: no_total, status: hipotese, alternativas: [no_total, por_vida], fonte: "contrato não fala de arredondamento"}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

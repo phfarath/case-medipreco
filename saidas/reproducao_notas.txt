@@ -1,0 +1,29 @@
+nota | cliente | tomador | comp | item | cobrado | foto_cnpj_tomador | foto_todos_cnpjs_cliente
+NF-01180 Bravo Tecnol Bravo Tecnologia S.A. 2026-08 Mensalidade 321 321 321 
+NF-01187 Bravo Tecnol Bravo Tecnologia S.A. 2026-09 Mensalidade 499 332 332   <-- difere
+NF-01194 Aurora Logís Aurora Logística Ltda. 2026-08 Mensalidade Plano Base 698 698 698 
+NF-01194 Aurora Logís Aurora Logística Ltda. 2026-08 Mensalidade Plano Plus 177 177 177 
+NF-01201 Delta Benefí Delta Benefícios Ltda. 2026-08 Mensalidade 5051 5051 5051 
+NF-01208 Estrela Indú Estrela Indústria Meta 2026-08 Mensalidade 503 362 503   <-- difere
+NF-01215 Faro Serviço Faro Serviços Ltda. 2026-08 Mensalidade 266 266 266 
+NF-01222 Grupo Cedro Cedro Varejo S.A. 2026-08 Mensalidade 431 431 968 
+NF-01229 Grupo Cedro Cedro Lojas Sul Ltda. 2026-08 Mensalidade 364 364 968 
+NF-01236 Grupo Cedro Cedro Distribuição Ltd 2026-08 Mensalidade 173 173 968 
+NF-01243 Bravo Tecnol Bravo Tecnologia S.A. 2026-10 Mensalidade 337 337 337 
+NF-01250 Aurora Logís Aurora Logística Ltda. 2026-09 Mensalidade Plano Base 701 701 701 
+NF-01250 Aurora Logís Aurora Logística Ltda. 2026-09 Mensalidade Plano Plus 177 177 177 
+NF-01257 Delta Benefí Delta Benefícios Ltda. 2026-09 Mensalidade 4941 4941 4941 
+NF-01264 Estrela Indú Estrela Indústria Meta 2026-09 Mensalidade 509 367 509   <-- difere
+NF-01271 Faro Serviço Faro Serviços Ltda. 2026-09 Mensalidade 258 258 258 
+NF-01278 Grupo Cedro Cedro Varejo S.A. 2026-09 Mensalidade 430 430 961 
+NF-01285 Grupo Cedro Cedro Lojas Sul Ltda. 2026-09 Mensalidade 357 357 961 
+NF-01292 Grupo Cedro Cedro Distribuição Ltd 2026-09 Mensalidade 174 174 961 
+NF-01299 Bravo Tecnol Bravo Tecnologia S.A. 2026-11 Mensalidade 347 347 347 
+NF-01306 Aurora Logís Aurora Logística Ltda. 2026-10 Mensalidade Plano Base 548 548 548 
+NF-01306 Aurora Logís Aurora Logística Ltda. 2026-10 Mensalidade Plano Plus 189 189 189 
+NF-01313 Delta Benefí Delta Benefícios Ltda. 2026-10 Mensalidade 4892 4892 4892 
+NF-01320 Estrela Indú Estrela Indústria Meta 2026-10 Mensalidade 510 371 510   <-- difere
+NF-01327 Faro Serviço Faro Serviços Ltda. 2026-10 Mensalidade 261 261 261 
+NF-01334 Grupo Cedro Cedro Varejo S.A. 2026-10 Mensalidade 419 419 946 
+NF-01341 Grupo Cedro Cedro Lojas Sul Ltda. 2026-10 Mensalidade 230 230 946 
+NF-01348 Grupo Cedro Cedro Distribuição Ltd 2026-10 Mensalidade 297 297 946 

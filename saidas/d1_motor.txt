@@ -1,0 +1,157 @@
+D1: motor determinístico sobre a base do kit (hipóteses padrão do refinamento v2)
+
+Lotes sinalizados pelo detector (só sinal; anular é ato humano):
+  carga_rh:Delta Benefícios:2026-10-07: 600 eventos, pontuação 1.0 SUSPEITO | 100% das entradas desfeitas por outra origem em até 3 dias; lote 75.0x maior que a mediana do cliente nessa origem; 100% das pessoas nunca tinham aparecido no cliente
+  carga_rh:Delta Benefícios:2026-09-03: 608 eventos, pontuação 0.4  | lote 76.0x maior que a mediana do cliente nessa origem; 100% das pessoas nunca tinham aparecido no cliente
+  carga_rh:Delta Benefícios:2026-08-03: 411 eventos, pontuação 0.4  | lote 51.4x maior que a mediana do cliente nessa origem; 100% das pessoas nunca tinham aparecido no cliente
+Anulações explícitas carregadas: ['ANL-2026-0001']
+
+## Aurora Logística 2026-08: emissão (01/09) R$ 7.359,00 | hoje R$ 7.359,00 | ajuste R$ 0,00
+   Contrato CT-AURORA v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   cl. 5.3: vidas ativas em 2026-08-26 (pessoas distintas, 1 CNPJ(s)) = 875
+   cl. 5.1: plano Base: 698 × R$ 7,50 = R$ 5.235,00
+   cl. 5.1: plano Plus: 177 × R$ 12,00 = R$ 2.124,00
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): c038336515d0ebca… definitivo: False
+
+## Aurora Logística 2026-09: emissão (01/10) R$ 7.396,50 | hoje R$ 7.396,50 | ajuste R$ 0,00
+   Contrato CT-AURORA v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   cl. 5.3: vidas ativas em 2026-09-26 (pessoas distintas, 1 CNPJ(s)) = 880
+   cl. 5.1: plano Base: 703 × R$ 7,50 = R$ 5.272,50
+   cl. 5.1: plano Plus: 177 × R$ 12,00 = R$ 2.124,00
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): b874aa7c91a34a4f… definitivo: False
+
+## Aurora Logística 2026-10: emissão (03/11) R$ 6.232,50 | hoje R$ 6.232,50 | ajuste R$ 0,00
+   Contrato CT-AURORA v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   cl. 5.3: vidas ativas em 2026-10-26 (pessoas distintas, 1 CNPJ(s)) = 723
+   cl. 5.1: plano Base: 543 × R$ 7,50 = R$ 4.072,50
+   cl. 5.1: plano Plus: 180 × R$ 12,00 = R$ 2.160,00
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): fbe9737b7f3cfea3… definitivo: False
+
+## Bravo Tecnologia 2026-08: emissão (27/07) R$ 4.815,00 | hoje R$ 4.815,00 | ajuste R$ 0,00
+   Contrato CT-BRAVO v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   cl. 4.3: competência 2026-08 é cobrada antecipada com os titulares ativos em 2026-07-26 = 321
+   cl. 4.2: dependentes não entram; cl. 4.1: 321 × R$ 15,00 = R$ 4.815,00
+   cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha
+   Hipóteses pendentes usadas: corte=dia26, criterio_efetivo=dia26, saida=inclusiva
+   hash do resultado (hoje): 8c96781490119670… definitivo: False
+
+## Bravo Tecnologia 2026-09: emissão (27/08) R$ 4.995,00 | hoje R$ 5.010,00 | ajuste R$ 15,00
+   Contrato CT-BRAVO v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   cl. 4.3: competência 2026-09 é cobrada antecipada com os titulares ativos em 2026-08-26 = 334
+   cl. 4.2: dependentes não entram; cl. 4.1: 334 × R$ 15,00 = R$ 5.010,00
+   cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha
+   Hipóteses pendentes usadas: corte=dia26, criterio_efetivo=dia26, saida=inclusiva
+   hash do resultado (hoje): 2f50b9094b5c7765… definitivo: False
+
+## Bravo Tecnologia 2026-10: emissão (28/09) R$ 5.040,00 | hoje R$ 5.040,00 | ajuste R$ 0,00
+   Contrato CT-BRAVO v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   cl. 4.3: competência 2026-10 é cobrada antecipada com os titulares ativos em 2026-09-26 = 336
+   cl. 4.2: dependentes não entram; cl. 4.1: 336 × R$ 15,00 = R$ 5.040,00
+   cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha
+   Hipóteses pendentes usadas: corte=dia26, criterio_efetivo=dia26, saida=inclusiva
+   hash do resultado (hoje): 51560f042b7200b2… definitivo: False
+
+## Bravo Tecnologia 2026-11: emissão (27/10) R$ 5.220,00 | hoje R$ 5.220,00 | ajuste R$ 0,00
+   Contrato CT-BRAVO v1, competência 2026-11, conhecimento até 2026-11-13 00:00
+   cl. 4.3: competência 2026-11 é cobrada antecipada com os titulares ativos em 2026-10-26 = 348
+   cl. 4.2: dependentes não entram; cl. 4.1: 348 × R$ 15,00 = R$ 5.220,00
+   cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha
+   Hipóteses pendentes usadas: corte=dia26, criterio_efetivo=dia26, saida=inclusiva
+   hash do resultado (hoje): b9b0846cf401cbca… definitivo: False
+
+## Delta Benefícios 2026-08: emissão (01/09) R$ 45.459,00 | hoje R$ 47.520,00 | ajuste R$ 2.061,00
+   Contrato CT-DELTA v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   Lotes anulados conhecidos nesse instante (fora do cálculo): carga_rh:Delta Benefícios:2026-10-07, suporte_medipreco:Delta Benefícios:2026-10-09
+   cl. 7.2: vidas com ao menos 1 dia ativo entre 2026-08-01 e 2026-08-31 = 5280
+   cl. 7.1: 5280 vidas na faixa de R$ 9,00 (todas as vidas no preço da faixa) = R$ 47.520,00
+   Hipóteses pendentes usadas: faixa=volume, saida=inclusiva
+   hash do resultado (hoje): 5bb19d230c476065… definitivo: False
+
+## Delta Benefícios 2026-09: emissão (01/10) R$ 49.590,00 | hoje R$ 46.035,00 | ajuste R$ -3.555,00
+   Contrato CT-DELTA v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   Lotes anulados conhecidos nesse instante (fora do cálculo): carga_rh:Delta Benefícios:2026-10-07, suporte_medipreco:Delta Benefícios:2026-10-09
+   cl. 7.2: vidas com ao menos 1 dia ativo entre 2026-09-01 e 2026-09-30 = 5115
+   cl. 7.1: 5115 vidas na faixa de R$ 9,00 (todas as vidas no preço da faixa) = R$ 46.035,00
+   Hipóteses pendentes usadas: faixa=volume, saida=inclusiva
+   hash do resultado (hoje): 4e09b135541c2e2e… definitivo: False
+
+## Delta Benefícios 2026-10: emissão (03/11) R$ 49.130,00 | hoje R$ 45.495,00 | ajuste R$ -3.635,00
+   Contrato CT-DELTA v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   Lotes anulados conhecidos nesse instante (fora do cálculo): carga_rh:Delta Benefícios:2026-10-07, suporte_medipreco:Delta Benefícios:2026-10-09
+   cl. 7.2: vidas com ao menos 1 dia ativo entre 2026-10-01 e 2026-10-31 = 5055
+   cl. 7.1: 5055 vidas na faixa de R$ 9,00 (todas as vidas no preço da faixa) = R$ 45.495,00
+   Hipóteses pendentes usadas: faixa=volume, saida=inclusiva
+   hash do resultado (hoje): 804fd47d0e6e1009… definitivo: False
+
+## Estrela Indústria 2026-08: emissão (01/09) R$ 4.778,50 | hoje R$ 4.769,00 | ajuste R$ -9,50
+   Contrato CT-ESTRELA v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   cl. 5.1: vidas ativas em 2026-08-26 (pessoas distintas, 2 CNPJ(s)) = 502
+   cl. 5.1 (matriz + filial): 502 × R$ 9,50 = R$ 4.769,00
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): dc97d5c5a1454e2a… definitivo: False
+
+## Estrela Indústria 2026-09: emissão (01/10) R$ 4.835,50 | hoje R$ 4.873,50 | ajuste R$ 38,00
+   Contrato CT-ESTRELA v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   cl. 5.1: vidas ativas em 2026-09-26 (pessoas distintas, 2 CNPJ(s)) = 513
+   cl. 5.1 (matriz + filial): 513 × R$ 9,50 = R$ 4.873,50
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): 0bc1bfff92435b3c… definitivo: False
+
+## Estrela Indústria 2026-10: emissão (03/11) R$ 4.845,00 | hoje R$ 4.750,00 | ajuste R$ -95,00
+   Contrato CT-ESTRELA v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   cl. 5.1: vidas ativas em 2026-10-26 (pessoas distintas, 2 CNPJ(s)) = 479
+   cl. 5.2: 479 abaixo do mínimo; cobra 500 vidas
+   cl. 5.1 (matriz + filial): 500 × R$ 9,50 = R$ 4.750,00
+   Hipóteses pendentes usadas: corte=dia26, saida=inclusiva
+   hash do resultado (hoje): 0cdf2e2aa8c59dcc… definitivo: False
+
+## Faro Serviços 2026-08: emissão (01/09) R$ 2.919,61 | hoje R$ 2.920,32 | ajuste R$ 0,71
+   Contrato CT-FARO v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   cl. 4.2: 283 vidas somam 8230 vidas-dia em 08/2026; divisor 31 (dias_mes)
+   cl. 4.1: R$ 11,00 × 8230 / 31 = R$ 2.920,32 (arredondamento no_total)
+   Hipóteses pendentes usadas: arredondamento=no_total, divisor=dias_mes, saida=inclusiva
+   hash do resultado (hoje): 4d0777619c31c181… definitivo: False
+
+## Faro Serviços 2026-09: emissão (01/10) R$ 2.842,77 | hoje R$ 2.842,77 | ajuste R$ 0,00
+   Contrato CT-FARO v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   cl. 4.2: 277 vidas somam 7753 vidas-dia em 09/2026; divisor 30 (dias_mes)
+   cl. 4.1: R$ 11,00 × 7753 / 30 = R$ 2.842,77 (arredondamento no_total)
+   Hipóteses pendentes usadas: arredondamento=no_total, divisor=dias_mes, saida=inclusiva
+   hash do resultado (hoje): 7958acfd87524c1c… definitivo: False
+
+## Faro Serviços 2026-10: emissão (03/11) R$ 2.874,90 | hoje R$ 2.875,97 | ajuste R$ 1,07
+   Contrato CT-FARO v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   cl. 4.2: 280 vidas somam 8105 vidas-dia em 10/2026; divisor 31 (dias_mes)
+   cl. 4.1: R$ 11,00 × 8105 / 31 = R$ 2.875,97 (arredondamento no_total)
+   Hipóteses pendentes usadas: arredondamento=no_total, divisor=dias_mes, saida=inclusiva
+   hash do resultado (hoje): 9b5d9ba7054f9187… definitivo: False
+
+## Grupo Cedro 2026-08: emissão (01/09) R$ 7.976,00 | hoje R$ 7.976,00 | ajuste R$ 0,00
+   Contrato CT-CEDRO v1, competência 2026-08, conhecimento até 2026-11-13 00:00
+   cl. 6.2: máximo de vidas no mês = 997 em 2026-08-01 (pessoas); grupo = R$ 7.976,00
+   cl. 6.3: rateio pelas vidas de cada empresa naquele dia: 33.718.402/0001-95 446 → R$ 3.568,00, 33.722.817/0001-32 373 → R$ 2.984,00, 33.727.529/0001-70 178 → R$ 1.424,00
+   Hipóteses pendentes usadas: contagem=pessoas, desempate_transferencia=destino, rateio=dia_do_maximo, saida=inclusiva
+   hash do resultado (hoje): b24156d94c8e4557… definitivo: False
+
+## Grupo Cedro 2026-09: emissão (01/10) R$ 7.720,00 | hoje R$ 7.720,00 | ajuste R$ 0,00
+   Contrato CT-CEDRO v1, competência 2026-09, conhecimento até 2026-11-13 00:00
+   cl. 6.2: máximo de vidas no mês = 965 em 2026-09-11 (pessoas); grupo = R$ 7.720,00
+   cl. 6.3: rateio pelas vidas de cada empresa naquele dia: 33.718.402/0001-95 429 → R$ 3.432,00, 33.722.817/0001-32 361 → R$ 2.888,00, 33.727.529/0001-70 175 → R$ 1.400,00
+   Hipóteses pendentes usadas: contagem=pessoas, desempate_transferencia=destino, rateio=dia_do_maximo, saida=inclusiva
+   hash do resultado (hoje): 323ef7597675d97c… definitivo: False
+
+## Grupo Cedro 2026-10: emissão (03/11) R$ 7.696,00 | hoje R$ 7.696,00 | ajuste R$ 0,00
+   Contrato CT-CEDRO v1, competência 2026-10, conhecimento até 2026-11-13 00:00
+   cl. 6.2: máximo de vidas no mês = 962 em 2026-10-02 (pessoas); grupo = R$ 7.696,00
+   cl. 6.3: rateio pelas vidas de cada empresa naquele dia: 33.718.402/0001-95 422 → R$ 3.376,00, 33.722.817/0001-32 358 → R$ 2.864,00, 33.727.529/0001-70 182 → R$ 1.456,00
+   Hipóteses pendentes usadas: contagem=pessoas, desempate_transferencia=destino, rateio=dia_do_maximo, saida=inclusiva
+   hash do resultado (hoje): da229349e9053595… definitivo: False
+
+## Bravo 2026-09, cl. 4.4 + correção de erro
+   cl. 4.3: devido = titulares ativos em 2026-08-26 sabidos até 2026-08-27 00:00 = 333
+   nota antecipada cobrou 499
+   cl. 4.4: efetivo (dia26, hipótese) sabido até 2026-10-27 00:00 = 336
+   compensação 4.4 R$ 45,00 + correção de erro R$ -2.490,00 = R$ -2.445,00

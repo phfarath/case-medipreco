@@ -1,0 +1,43 @@
+Eventos anulados (pares carga+desfazer): 1200
+
+cliente            comp    |    cobrado   qtd | A (na contagem)    qA |   B (hoje)    qB |  B-cobrado | B0 ingênuo
+Aurora Logística   2026-08 |     7359.0   875 |         7359.00   875 |    7359.00   875 |       0.00 |    7359.00
+Aurora Logística   2026-09 |     7381.5   878 |         7381.50   878 |    7396.50   880 |      15.00 |    7396.50
+Aurora Logística   2026-10 |     6378.0   737 |         6378.00   737 |    6232.50   723 |    -145.50 |    6232.50
+Bravo Tecnologia   2026-08 |     4815.0   321 |         4815.00   321 |    4815.00   321 |       0.00 |    4815.00
+Bravo Tecnologia   2026-09 |     7485.0   499 |         4980.00   332 |    5010.00   334 |   -2475.00 |    5010.00
+Bravo Tecnologia   2026-10 |     5055.0   337 |         5055.00   337 |    5040.00   336 |     -15.00 |    5040.00
+Bravo Tecnologia   2026-11 |     5205.0   347 |         5205.00   347 |    5220.00   348 |      15.00 |    5220.00
+Delta Benefícios   2026-08 |    45459.0  5051 |        45459.00  5051 |   47520.00  5280 |    2061.00 |   52920.00
+Delta Benefícios   2026-09 |    49410.0  4941 |        49590.00  4959 |   46035.00  5115 |   -3375.00 |   51435.00
+Delta Benefícios   2026-10 |    48920.0  4892 |        49130.00  4913 |   45495.00  5055 |   -3425.00 |   50895.00
+Estrela Indústria  2026-08 |     4778.5   503 |         4778.50   503 |    4769.00   502 |      -9.50 |    4769.00
+Estrela Indústria  2026-09 |     4835.5   509 |         4835.50   509 |    4873.50   513 |      38.00 |    4873.50
+Estrela Indústria  2026-10 |     4845.0   510 |         4845.00   510 |    4750.00   500 |     -95.00 |    4750.00
+Faro Serviços      2026-08 |     2926.0   266 |         2921.39  8233 |    2920.32  8230 |      -5.68 |    2920.32
+Faro Serviços      2026-09 |     2838.0   258 |         2842.77  7753 |    2842.77  7753 |       4.77 |    2842.77
+Faro Serviços      2026-10 |     2871.0   261 |         2869.58  8087 |    2875.97  8105 |       4.97 |    2875.97
+Grupo Cedro        2026-08 |     7744.0   968 |            7976   997 |       7976   997 |      232.0 |       7976
+Grupo Cedro        2026-09 |     7688.0   961 |            7720   965 |       7720   965 |       32.0 |       7720
+Grupo Cedro        2026-10 |     7568.0   946 |            7696   962 |       7696   962 |      128.0 |       7696
+TOTAL {'cobrado': '233561.5', 'A': '231837.24', 'B': '226546.56', 'B0': '242746.56'} B-cobrado -7014.94
+
+Aurora Logística 2026-08 | Cl. 5.3: posição da base no dia 2026-08-26; cl. 5.1: valor por vida conforme o plano ; Base: 698 vidas x R$ 7.50 = R$ 5235.00 ; Plus: 177 vidas x R$ 12.00 = R$ 2124.00
+Aurora Logística 2026-09 | Cl. 5.3: posição da base no dia 2026-09-26; cl. 5.1: valor por vida conforme o plano ; Base: 703 vidas x R$ 7.50 = R$ 5272.50 ; Plus: 177 vidas x R$ 12.00 = R$ 2124.00
+Aurora Logística 2026-10 | Cl. 5.3: posição da base no dia 2026-10-26; cl. 5.1: valor por vida conforme o plano ; Base: 543 vidas x R$ 7.50 = R$ 4072.50 ; Plus: 180 vidas x R$ 12.00 = R$ 2160.00
+Bravo Tecnologia 2026-08 | Cl. 4.3: titulares ativos em 2026-07-26 = 321; cl. 4.1: 321 x R$ 15,00
+Bravo Tecnologia 2026-09 | Cl. 4.3: titulares ativos em 2026-08-26 = 334; cl. 4.1: 334 x R$ 15,00
+Bravo Tecnologia 2026-10 | Cl. 4.3: titulares ativos em 2026-09-26 = 336; cl. 4.1: 336 x R$ 15,00
+Bravo Tecnologia 2026-11 | Cl. 4.3: titulares ativos em 2026-10-26 = 348; cl. 4.1: 348 x R$ 15,00
+Delta Benefícios 2026-08 | Cl. 7.2: 5280 vidas ativas ao menos 1 dia em 2026-08 ; Cl. 7.1 (faixa por volume): 5280 x R$ 9.00
+Delta Benefícios 2026-09 | Cl. 7.2: 5115 vidas ativas ao menos 1 dia em 2026-09 ; Cl. 7.1 (faixa por volume): 5115 x R$ 9.00
+Delta Benefícios 2026-10 | Cl. 7.2: 5055 vidas ativas ao menos 1 dia em 2026-10 ; Cl. 7.1 (faixa por volume): 5055 x R$ 9.00
+Estrela Indústria 2026-08 | Cl. 5.1: vidas da matriz e da filial em 2026-08-26 = 502 ; Cl. 5.2: mínimo de 500 vidas -> cobradas 502
+Estrela Indústria 2026-09 | Cl. 5.1: vidas da matriz e da filial em 2026-09-26 = 513 ; Cl. 5.2: mínimo de 500 vidas -> cobradas 513
+Estrela Indústria 2026-10 | Cl. 5.1: vidas da matriz e da filial em 2026-10-26 = 479 ; Cl. 5.2: mínimo de 500 vidas -> cobradas 500
+Faro Serviços 2026-08 | Cl. 4.2: 8230 vidas-dia / 31 dias x R$ 11,00 = R$ 2920.32 (246 vidas no mês cheio, 37 parciais)
+Faro Serviços 2026-09 | Cl. 4.2: 7753 vidas-dia / 30 dias x R$ 11,00 = R$ 2842.77 (243 vidas no mês cheio, 34 parciais)
+Faro Serviços 2026-10 | Cl. 4.2: 8105 vidas-dia / 31 dias x R$ 11,00 = R$ 2875.97 (242 vidas no mês cheio, 38 parciais)
+Grupo Cedro 2026-08 | Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 997 em 2026-08-01 ; Total R$ 7976.00 ; Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=446, 33.722.817/0001-32=373, 33.727.529/0001-70=178
+Grupo Cedro 2026-09 | Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 965 em 2026-09-11 ; Total R$ 7720.00 ; Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=429, 33.722.817/0001-32=361, 33.727.529/0001-70=175
+Grupo Cedro 2026-10 | Cl. 6.2: máximo de vidas (pessoas distintas) no mês = 962 em 2026-10-02 ; Total R$ 7696.00 ; Cl. 6.3: rateio pelas vidas de cada CNPJ no dia do máximo: 33.718.402/0001-95=422, 33.722.817/0001-32=358, 33.727.529/0001-70=182

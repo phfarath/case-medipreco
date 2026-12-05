@@ -1,0 +1,65 @@
+== 1. RH da Aurora: "baixei a base no dia 31 e deu 718; vocês cobraram 737"
+  foto sistema 26/10 09h (contagem): 737 | foto sistema 31/10 fim do dia: 718
+  saíram entre a contagem e o dia 31: 19 | entraram: 0
+  data_informada dessas saídas: [('2026-10-21', 4), ('2026-10-22', 4), ('2026-10-23', 6), ('2026-10-26', 2), ('2026-10-27', 3)]
+  posição real no dia 26 (com o que se sabe hoje): 723 | com saída exclusiva: 721
+  exemplos de pessoa_id que saíram com data <= 26/10 e foram cobradas: ['P214492', 'P235668', 'P235985', 'P259695', 'P264468']
+
+== 2. Sensibilidade à convenção da data de saída (inclusiva x exclusiva), contagem no dia 26
+  Aurora 2026-08: inclusiva 875 | exclusiva 874
+  Aurora 2026-09: inclusiva 880 | exclusiva 880
+  Aurora 2026-10: inclusiva 723 | exclusiva 721
+  Estrela 2026-08: inclusiva 502 | exclusiva 502
+  Estrela 2026-09: inclusiva 513 | exclusiva 513
+  Estrela 2026-10: inclusiva 479 | exclusiva 478
+
+== 3. Bravo: vidas x titulares e compensação da cl. 4.4 (nunca aplicada nas notas)
+  2026-08: cobrado antecipado 321 | devido antecipado 321 | efetivo dia26 334 | algum dia 343 | pró-rata 329.26 | ajuste (dia26 - cobrado) = R$ 195
+  2026-09: cobrado antecipado 499 | devido antecipado 334 | efetivo dia26 336 | algum dia 342 | pró-rata 334.47 | ajuste (dia26 - cobrado) = R$ -2445
+  2026-10: cobrado antecipado 337 | devido antecipado 336 | efetivo dia26 348 | algum dia 358 | pró-rata 343.10 | ajuste (dia26 - cobrado) = R$ 165
+  linhas de compensação nas notas da Bravo: ['Mensalidade', 'Mensalidade', 'Mensalidade', 'Mensalidade']
+
+== 4. Delta: carga desfeita de 600 titulares e efeito da faixa
+  eventos anulados: 1200 | pessoas: 600
+  2026-08: vidas >=1 dia 5280 | volume R$ 47520.00 | progressiva R$ 52520.00 | "penhasco": 5000 vidas = R$ 50000.00 vs 5001 vidas = R$ 45009.00
+     ativos no dia 26 (foto) 5051 | ativos no último dia do mês (hoje) 4945
+  2026-09: vidas >=1 dia 5115 | volume R$ 46035.00 | progressiva R$ 51035.00 | "penhasco": 5000 vidas = R$ 50000.00 vs 5001 vidas = R$ 45009.00
+     ativos no dia 26 (foto) 4941 | ativos no último dia do mês (hoje) 4916
+  2026-10: vidas >=1 dia 5055 | volume R$ 45495.00 | progressiva R$ 50495.00 | "penhasco": 5000 vidas = R$ 50000.00 vs 5001 vidas = R$ 45009.00
+     ativos no dia 26 (foto) 4892 | ativos no último dia do mês (hoje) 4876
+  dias de processamento da Delta (>=50 eventos): [('2026-07-03', 393), ('2026-08-03', 411), ('2026-09-03', 608), ('2026-10-05', 377), ('2026-11-03', 300)]
+
+== 5. Grupo Cedro: transferência Lojas Sul -> Distribuição em out/26 e contagem por vínculo x pessoa
+  2026-10-12: vínculos ativos 948 | pessoas distintas 948
+  2026-10-13: vínculos ativos 1077 | pessoas distintas 951
+  2026-10-14: vínculos ativos 949 | pessoas distintas 949
+  máximo de out/26 contando vínculos: 1077 (contando pessoas: ver 03_recalculo)
+  2026-08 alternativa "máximo de cada CNPJ": 446, 373, 182 = R$ 8008.00
+  2026-09 alternativa "máximo de cada CNPJ": 431, 362, 179 = R$ 7776.00
+  2026-10 alternativa "máximo de cada CNPJ": 423, 359, 301 = R$ 8664.00
+
+== 6. Estrela: atrasos frente ao prazo de 5 dias úteis (cl. 5.3) e efeito no dia 26
+  eventos informados com mais de 7 dias corridos de atraso (aprox. > 5 dias úteis): 135 de 176
+  2026-08: dia 26 com o que se sabia na contagem 503 | com o que se sabe hoje 502
+  2026-09: dia 26 com o que se sabia na contagem 509 | com o que se sabe hoje 513
+  2026-10: dia 26 com o que se sabia na contagem 510 | com o que se sabe hoje 479
+  vidas da filial na foto de 26/10: 139 (somadas à matriz na nota única, como manda a cl. 5.1)
+
+== 7. Dependentes: plano diferente do titular ou ativo sem titular ativo, nos dias de apuração
+  2026-08: dependentes sem titular ativo 0 | plano diferente do titular 0 | ex. []
+  2026-09: dependentes sem titular ativo 0 | plano diferente do titular 0 | ex. []
+  2026-10: dependentes sem titular ativo 0 | plano diferente do titular 0 | ex. []
+
+== 8. Reativações e entradas com data informada antiga (fora as cargas anuladas)
+  vínculos reativados (mais de uma entrada): {'Faro Serviços': 14} | ex.: ['P145994', 'P169146', 'P651888']
+
+== 9. Contagem feita antes do dia contratual (fim de semana) — eventos perdidos
+  NF-01180 Bravo Tecnologia comp 2026-08: contagem em 2026-07-24 09:00:00 (contrato pede dia 26)
+  NF-01243 Bravo Tecnologia comp 2026-10: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01250 Aurora Logística comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01257 Delta Benefícios comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01264 Estrela Indústria comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01271 Faro Serviços comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01278 Grupo Cedro comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01285 Grupo Cedro comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)
+  NF-01292 Grupo Cedro comp 2026-09: contagem em 2026-09-25 09:00:00 (contrato pede dia 26)

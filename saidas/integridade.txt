@@ -1,0 +1,9 @@
+Replay (ordem de processamento) == vinculos ativos? True | ativos replay 7793 | ativos vinculos 7793
+  divergências: 0 []
+  chaves sem evento: 0
+Anomalias de sequência: {} {}
+Pares consecutivos (mesma pessoa/cnpj) com data_informada fora de ordem: 0
+Dependentes ativos sem titular ativo no mesmo CNPJ (hoje): 0 []
+Dependentes com plano diferente do titular (hoje): 0 []
+Pessoas com vínculo em mais de um CNPJ: 126 {('Grupo Cedro', 'Grupo Cedro'): 126}
+Pessoas ativas em 2+ CNPJs ao mesmo tempo (hoje): 0 []

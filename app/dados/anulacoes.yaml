@@ -1,0 +1,14 @@
+# Anulações explícitas de lote (DA-2). Cada item é um ato humano com dupla aprovação.
+# FATO: a Medipreço desfez a carga da Delta com 600 saídas lançadas pelo suporte em 2026-10-09 16:05-16:07
+#       (ver saidas/anulacao_delta.txt). A base do kit não registra quem pediu nem quem aprovou.
+# HIPÓTESE H-anulacao: o desfazimento foi uma anulação (as 600 pessoas nunca tiveram cobertura), não
+#       600 admissões seguidas de desligamento. Precisa de confirmação da Medipreço.
+# Os nomes abaixo são marcadores do seed do protótipo, não pessoas reais.
+- anulacao_id: ANL-2026-0001
+  lotes:
+    - "carga_rh:Delta Benefícios:2026-10-07"
+    - "suporte_medipreco:Delta Benefícios:2026-10-09"
+  motivo: "Carga duplicada de 600 vidas da Delta (2026-10-07) desfeita pelo suporte em 2026-10-09; tratada como anulação, pendente de confirmação."
+  solicitado_por: "seed:suporte"
+  aprovado_por: "seed:financeiro"
+  conhecido_em: "2026-10-09 16:05:00"

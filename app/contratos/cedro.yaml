@@ -1,0 +1,14 @@
+contrato_id: CT-CEDRO
+cliente: Grupo Cedro
+versao: 1
+tipo_regra: maximo_mes_rateio
+cnpjs: ["33.718.402/0001-95", "33.722.817/0001-32", "33.727.529/0001-70"]
+faturamento: nota_por_cnpj
+tomadores: [{cnpj: "33.718.402/0001-95"}, {cnpj: "33.722.817/0001-32"}, {cnpj: "33.727.529/0001-70"}]
+emissao: {valor: "uma nota por empresa, primeiro dia útil", status: confirmado, fonte: "cl. 6.3"}
+params:
+  preco: {valor: "8.00", status: confirmado, fonte: "cl. 6.1"}
+  contagem: {valor: pessoas, status: hipotese, alternativas: [pessoas, vinculos], fonte: "cl. 6.2 'vidas' do grupo: pessoa transferida entre CNPJs conta uma vez?"}
+  rateio: {valor: dia_do_maximo, status: hipotese, alternativas: [dia_do_maximo, maximo_por_empresa], fonte: "cl. 6.3 'na proporção das vidas de cada empresa' não diz de qual dia"}
+  desempate_transferencia: {valor: destino, status: hipotese, alternativas: [destino, ordem_cnpj], fonte: "nenhuma cláusula", nota: "No dia da transferência a vida conta na empresa de destino."}
+  saida: {valor: inclusiva, status: hipotese, alternativas: [inclusiva, exclusiva], fonte: "nenhuma cláusula define", nota: "Saída informada no dia de apuração ainda conta como ativa naquele dia."}

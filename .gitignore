@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Material do processo seletivo (PDFs dos contratos e base com ids pseudonimizados).
+# Fica fora do repositório até o PH decidir se pode subir (ver documentacao-processo.md, DR-2).
+# Para rodar scripts e testes, copie a pasta do kit para input/.
+input/
