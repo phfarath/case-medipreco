@@ -1,10 +1,11 @@
-# Billing Medipreço: D1 a D4 (base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API, portal e agente operacional)
+# Billing Medipreço: base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API, portal e agente operacional
 
-Protótipo dos dias 1 a 4 do plano do `refinamento-v2.md` (seção 10). Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Regras e valores são código; o agente (D4) só lê por ferramentas e prepara propostas que pessoas aprovam. Funciona sem chave de LLM.
+Protótipo do plano do `refinamento-v2.md` (seção 10). Para rodar, veja o `README.md` da raiz; aqui está o mapa do código. Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Regras e valores são código; o agente (D4) só lê por ferramentas e prepara propostas que pessoas aprovam. Funciona sem chave de LLM.
 
 ```bash
 cd app
-python3 -m pytest -q        # 845 testes, cerca de 1 min
+pip install -r requirements.txt
+python3 -m pytest -q        # 884 testes, cerca de 1 min
 python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
 python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
 python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
@@ -75,9 +76,8 @@ Uma referência de outra organização dá `RefDesconhecida`, igual a uma que n�
 ## API e portal (D3)
 
 ```bash
-pip install fastapi uvicorn python-multipart
-cd app/portal && npm install && npm run build && cd ..   # opcional: gera portal/out, servido em /
-uvicorn api.app:app --reload                             # http://127.0.0.1:8000 (MEDIPRECO_AMBIENTE=dev por padrão)
+cd app/portal && npm ci && npm run build && cd ..   # opcional: gera portal/out, servido em /
+uvicorn api.app:app                                 # http://127.0.0.1:8000 (MEDIPRECO_AMBIENTE=dev por padrão)
 ```
 
 Sem o build, a API funciona sozinha (documentação em `/docs`). O estado do workspace fica em `dados/workspace/` (fora do git).
@@ -110,19 +110,21 @@ Toda escrita exige o cabeçalho `Idempotency-Key` (reservada antes da operação
 | `POST /api/studio/conversas/{id}/responder` | A operação responde ou encerra |
 | `GET /api/atividades`, `GET /api/trilha/{cadeia}` | Fila de trabalho e rastro do arquivo ao valor |
 | `GET /api/studio/operacoes`, `POST .../solicitar`, `.../aprovar`, `.../rejeitar` | Operações preparadas pelo agente: a operação pede, outra pessoa aprova |
-| `GET /api/studio/agente/metricas`, `/chamadas`, `POST /api/studio/agente/tick` | Uso do agente (ferramentas, tokens, custo, latência) e execução dos prazos |
+| `GET /api/studio/agente/metricas`, `/chamadas` | Uso do agente (ferramentas, tokens, custo, latência) |
+| `POST /api/studio/agente/tick`, `GET /api/studio/agente/agendador` | Roda o relógio do agente à mão e mostra o estado do agendador |
 
-Sem `ANTHROPIC_API_KEY` o LLM não é chamado e custo e tokens ficam em 0.
+Sem `ANTHROPIC_API_KEY` o LLM não é chamado e custo e tokens ficam em 0. Com a chave e `pip install -r requirements-llm.txt`, o modelo pequeno entra só quando as regras ficam abaixo de 0,6 de confiança e para reescrever o tom; o verificador (`billing/operacao/fatos.py`) recusa texto que mude número, unidade, rótulo, competência, empresa ou relação entre valores, e aí vale o template. O Studio mostra, mensagem a mensagem, se houve IA ou só código.
+
+Quem chama o relógio do agente (`api/agendador.py`): uma tarefa dentro da API a cada `MEDIPRECO_AGENDADOR_SEGUNDOS` (padrão 60; 0 desliga) ou `python -m api.agendador --uma-vez` num cron. Cada efeito tem chave única em `workflow_execucao` e um arrendamento no SQLite deixa um processo por vez, então nenhum aviso sai duplicado.
 
 Demonstração da Delta: `rh.delta` envia um arquivo de 600 entradas novas com datas antigas; o lote vai para quarentena e a prévia mostra o apurado e a projeção separados; o agente escreve em Conversas; o RH responde que mandou errado; `op.ana` pede a aprovação em Operações; `aprov.bia` aprova; a prévia é recalculada e "Ver o que aconteceu" mostra o rastro. Demonstração da Aurora: `rh.aurora` abre uma conversa perguntando por que a nota de outubro veio com 737 vidas se tem 718.
 
 ### Teste no navegador
 
-`portal/e2e/roteiro.mjs` percorre os dois fluxos com screenshots (não rodou no ambiente onde foi escrito, sem navegador). Numa máquina com acesso:
+`portal/e2e/roteiro.mjs` percorre os fluxos da Delta e da Aurora, o Studio, o simulador, o fechamento, o agendador e o celular (13 passos), conferindo texto na tela e tirando capturas. Roda no GitHub Actions a cada push (artefato `evidencias-ci`). Numa máquina com acesso:
 
 ```bash
-cd app/portal && npm run build && cd .. && MEDIPRECO_AMBIENTE=dev uvicorn api.app:app &
-cd portal/e2e && npm i playwright@1 && npx playwright install chromium
-node roteiro.mjs      # screenshots em portal/e2e/screenshots/
-```
+cd app/portal && npm ci && npm run build && cd ..
+MEDIPRECO_DADOS=$(mktemp -d) MEDIPRECO_AMBIENTE=dev uvicorn api.app:app --port 8000 &
+cd portal/e2e && npm ci && npx playwright install chromium && node roteiro.mjs   # capturas em portal/e2e/screenshots/
 ```
