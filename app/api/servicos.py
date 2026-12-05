@@ -18,7 +18,7 @@ from typing import Callable
 from billing.acesso import Indice, org_id_do_contrato
 from billing.ajustes import ServicoAjustes
 from billing.base import BaseVidas, Evento, Pessoa, carregar_base, carregar_notas
-from billing.base.detector import pontuar_lotes
+from billing.base.detector_chegada import AvaliacaoChegada, Impacto, avaliar_chegada, historico_ate
 from billing.base.repositorio import EXTRACAO
 from billing.conciliacao.decomposicao import Conciliacao, conciliar, registrar_no_rastreador
 from billing.core import carregar_contratos
@@ -99,7 +99,8 @@ class Estado:
         self.aj = ServicoAjustes(self.repo, self.contratos, self.fech, notas=self.notas, relogio=relogio_real)
         self._conc = conciliacao
         self._calcs: dict[str, Calculo] = {}
-        self._base: tuple[int, BaseVidas] | None = None
+        self._bases: dict[bool, tuple[int, BaseVidas]] = {}
+        self.ouvintes: list[Callable[[str, dict], None]] = []   # D4: a operação escuta eventos do domínio
         self._rast: tuple[int, Rastreador] | None = None
         self._opacas: dict = {}
         self.planos = {oid: set() for oid in self.orgs}
@@ -126,20 +127,40 @@ class Estado:
         self._calcs[c.identidade] = c
         return c.ref
 
-    def base(self) -> BaseVidas:
-        """Base efetiva: kit + eventos aceitos pelo portal. Recalculada só quando a loja muda."""
-        if self._base and self._base[0] == self.loja.versao:
-            return self._base[1]
+    def base(self, incluir_quarentena: bool = False, excluir_lotes: frozenset[str] = frozenset()) -> BaseVidas:
+        """Base efetiva: kit + eventos aceitos pelo portal. Recalculada só quando a loja muda.
+
+        Revisão do D3, ponto 4: por padrão é a base CONFIRMADA, sem os lotes em quarentena (status 'suspeito')
+        nem os anulados. `incluir_quarentena=True` dá a base da PROJEÇÃO: o que a fatura seria se os lotes em
+        quarentena estiverem certos. Fechamento, ajuste e conciliação usam só a confirmada.
+        """
+        chave = incluir_quarentena
+        if not excluir_lotes and chave in self._bases and self._bases[chave][0] == self.loja.versao:
+            return self._bases[chave][1]
+        fora = {"anulado"} if incluir_quarentena else {"anulado", "suspeito"}
         evs, pessoas = [], dict(self.base_kit.pessoas)
-        for r in self.loja.todos("SELECT * FROM evento_aceito ORDER BY evento_id"):
+        for r in self.loja.todos("SELECT e.* , l.status AS lote_status FROM evento_aceito e JOIN lote l ON l.id = e.lote_id "
+                                 "ORDER BY e.evento_id"):
+            if r["lote_status"] in fora or r["lote_id"] in excluir_lotes:
+                continue
             evs.append(Evento(r["evento_id"], r["pessoa_id"], r["cnpj"], r["tipo_evento"], r["plano"],
                               datetime.fromisoformat(r["processado_em"]), date.fromisoformat(r["informado_em"]),
                               r["origem"], r["lote_id"]))
             pessoas.setdefault(r["pessoa_id"], Pessoa(r["pessoa_id"], r["tipo_pessoa"], r["titular_id"] or None))
         b = BaseVidas([*self.base_kit.eventos, *evs], pessoas, self.base_kit.cliente_do_cnpj,
                       self.base_kit.anulacoes, self.base_kit.reversoes)
-        self._base = (self.loja.versao, b)
+        if not excluir_lotes:
+            self._bases[chave] = (self.loja.versao, b)
         return b
+
+    def lotes_em_quarentena(self, org_id: str) -> list[dict]:
+        return [dict(r) for r in self.loja.todos(
+            "SELECT id, recebido_em, placar_suspeita, motivos_suspeita, aceitas FROM lote "
+            "WHERE org_id=? AND status='suspeito' ORDER BY recebido_em, id", org_id)]
+
+    def avisar(self, tipo: str, dados: dict) -> None:
+        for f in list(self.ouvintes):
+            f(tipo, dados)
 
     def rastreador(self) -> Rastreador:
         if not (self._rast and self._rast[0] == self.loja.versao):
@@ -160,8 +181,9 @@ class Estado:
     def visao(self, u: Usuario, sessao: str = "") -> Visao:
         return self.rastreador().visao(u.escopo(sessao))
 
-    def calcular(self, c: ContratoVersao, competencia: str, K: datetime, hipoteses=None, detalhar=True) -> Calculo:
-        calc = calcular(c, competencia, K, self.base(), hipoteses, detalhar=detalhar)
+    def calcular(self, c: ContratoVersao, competencia: str, K: datetime, hipoteses=None, detalhar=True,
+                 base: BaseVidas | None = None) -> Calculo:
+        calc = calcular(c, competencia, K, base or self.base(), hipoteses, detalhar=detalhar)
         if detalhar:
             self._guardar_calc(calc)
         return calc
@@ -227,21 +249,77 @@ class Estado:
                      d["tipo_evento"], d["plano"], agora.isoformat(), d["data_informada"], ORIGEM_UPLOAD))
         return eid
 
+    def _quantidade(self, calc: Calculo) -> int:
+        return int(sum(l.quantidade for l in calc.linhas))
+
+    def _impacto(self, org_id: str, lid: str) -> Impacto | None:
+        """Quanto o lote mexe na competência em aberto, pelo motor. O maior impacto entre os contratos da org."""
+        agora = self.agora()
+        sem = self.base(incluir_quarentena=True, excluir_lotes=frozenset({lid}))
+        com = self.base(incluir_quarentena=True)
+        melhor = None
+        for c in self.contratos_da_org(org_id):
+            comp = prazo(c, agora)["competencia"]
+            a = self.calcular(c, comp, agora, detalhar=False, base=sem)
+            d = self.calcular(c, comp, agora, detalhar=False, base=com)
+            qa, qd = self._quantidade(a), self._quantidade(d)
+            cruza = False
+            if "faixas" in c.params:
+                lims = [f["ate"] for f in c.p("faixas") if f["ate"] is not None]
+                cruza = sum(qa > x for x in lims) != sum(qd > x for x in lims)
+            imp = Impacto(qa, qd, str(a.total), str(d.total), cruza)
+            if melhor is None or (imp.cruza_faixa, imp.variacao) > (melhor.cruza_faixa, melhor.variacao):
+                melhor = imp
+        return melhor
+
+    def avaliar_lote(self, lid: str) -> AvaliacaoChegada | None:
+        """Detector na chegada (revisão do D3, ponto 3): só o histórico anterior ao lote, mais o impacto no motor."""
+        proj = self.base(incluir_quarentena=True)
+        evs = [e for e in proj.eventos if e.lote_id == lid]
+        if not evs:
+            return None
+        org = self.loja.um("SELECT org_id FROM lote WHERE id=?", lid)["org_id"]
+        cliente = proj.cliente_do_cnpj[evs[0].cnpj]
+        recebido = min(e.processado_em for e in evs)
+        hist = historico_ate(proj, cliente, recebido, excluir_lote=lid)
+        return avaliar_chegada(lid, cliente, evs, recebido, hist, self._impacto(org, lid))
+
     def _pontuar(self, lid: str) -> None:
-        """Detector do D1 sobre a base efetiva: só sinaliza (DA-2). Lote suspeito vira pendência da operação."""
-        sinal = next((s for s in pontuar_lotes(self.base()) if s.lote_id == lid), None)
-        if sinal is None:
+        """Lote suspeito vai para QUARENTENA (status 'suspeito'): sai da prévia confirmada, entra só na projeção,
+        e vira pendência bloqueante da operação. Nada é anulado aqui (DA-2): anular pede o RH e duas pessoas."""
+        av = self.avaliar_lote(lid)
+        if av is None:
             return
         with self.loja.transacao() as con:
             con.execute("UPDATE lote SET placar_suspeita=?, motivos_suspeita=? WHERE id=?",
-                        (sinal.pontuacao, json.dumps(sinal.motivos, ensure_ascii=False), lid))
-            if sinal.suspeito:
+                        (av.placar, json.dumps(av.motivos, ensure_ascii=False), lid))
+            if av.suspeito:
                 org = con.execute("SELECT org_id FROM lote WHERE id=?", (lid,)).fetchone()[0]
                 con.execute("UPDATE lote SET status='suspeito' WHERE id=?", (lid,))
                 pid = f"PEN-{con.execute('SELECT COUNT(*) FROM pendencia').fetchone()[0] + 1:05d}"
                 con.execute("INSERT INTO pendencia VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                            (pid, org, "operacao", "lote_suspeito", f"lote:{lid}", f"Lote {lid} parece suspeito",
-                             "; ".join(sinal.motivos), "{}", "aberta", self.agora().isoformat(), None, None))
+                            (pid, org, "operacao", "lote_suspeito", f"lote:{lid}", f"Lote {lid} em quarentena",
+                             "; ".join(av.motivos), json.dumps({"lote_id": lid, "sinais": av.sinais}), "aberta",
+                             self.agora().isoformat(), None, None))
+        if av.suspeito:
+            self.loja.versao += 1
+            self.avisar("lote_em_quarentena", {"lote_id": lid, "org_id": org, "motivos": av.motivos})
+
+    def liberar_quarentena(self, u: Usuario, lid: str, motivo: str) -> dict:
+        """A operação libera o lote depois de o RH confirmar que ele está certo. O lote passa a contar na base
+        confirmada. Quem libera fica registrado; não precisa de segunda pessoa porque nada é apagado."""
+        if "operacao" not in u.papeis:
+            raise PermissionError("só a operação libera quarentena")
+        with self.loja.transacao() as con:
+            l = con.execute("SELECT status FROM lote WHERE id=?", (lid,)).fetchone()
+            if l is None or l[0] != "suspeito":
+                raise ValueError("lote não está em quarentena")
+            con.execute("UPDATE lote SET status='confirmado' WHERE id=?", (lid,))
+            con.execute("UPDATE pendencia SET status='resolvida', resolvida_em=?, resolvida_por=? WHERE ref=? AND "
+                        "tipo='lote_suspeito' AND status='aberta'", (self.agora().isoformat(), u.usuario_id, f"lote:{lid}"))
+        self.loja.versao += 1
+        self.avisar("lote_liberado", {"lote_id": lid, "por": u.usuario_id, "motivo": motivo})
+        return self.resumo_lote(lid)
 
     def resumo_lote(self, lid: str) -> dict:
         l = dict(self.loja.um("SELECT * FROM lote WHERE id=?", lid))
@@ -309,8 +387,8 @@ class Estado:
         out = []
         pend = [p for p in self.pendencias(u) if p["org_id"] == org_id] if not u.interno else \
             [p for p in self.loja.todos("SELECT * FROM pendencia WHERE status='aberta' AND org_id=?", org_id)]
-        suspeitos = [dict(r) for r in self.loja.todos(
-            "SELECT id, placar_suspeita, motivos_suspeita FROM lote WHERE org_id=? AND status='suspeito'", org_id)]
+        suspeitos = self.lotes_em_quarentena(org_id)
+        proj = self.base(incluir_quarentena=True) if suspeitos else None
         for c in self.contratos_da_org(org_id):
             pz = prazo(c, agora)
             comp = competencia or pz["competencia"]
@@ -328,6 +406,13 @@ class Estado:
                                 "ref": f"parametro:{c.contrato_id}@v{c.versao}/{nome}"})
             fechado = self.repo.um("SELECT id, total FROM fechamento WHERE contrato_id=? AND competencia=? AND "
                                    "status='aprovado'", c.contrato_id, comp)
+            projecao = None
+            if proj is not None:
+                cp = self.calcular(c, comp, agora, detalhar=False, base=proj)
+                projecao = {"total": str(cp.total), "diferenca": str(cp.total - calc.total),
+                            "quantidade": self._quantidade(cp), "lotes": [f"lote:{s['id']}" for s in suspeitos],
+                            "explicacao": "quanto a competência ficaria se os lotes em quarentena estiverem certos; "
+                                          "não entra em fechamento até a operação liberar"}
             out.append({
                 "contrato_id": c.contrato_id, "cliente": c.cliente, "competencia": comp, "prazo": pz,
                 "situacao": "fechada" if fechado else "projecao",
@@ -337,11 +422,13 @@ class Estado:
                                                  "valor": str(l.valor), "definitiva": l.definitiva}
                                                 for l in calc.linhas]},
                 "fechamento": dict(fechado) if fechado else None,
+                "projecao_com_quarentena": projecao,
                 "o_que_pode_mudar": {
                     "hipoteses": hip,
                     "pendencias_abertas": len(pend),
-                    "lotes_suspeitos": [{"lote": f"lote:{s['id']}", "placar": s["placar_suspeita"],
-                                         "motivos": json.loads(s["motivos_suspeita"])} for s in suspeitos],
+                    "lotes_suspeitos": [{"id": s["id"], "lote": f"lote:{s['id']}", "placar": s["placar_suspeita"],
+                                         "eventos": s["aceitas"], "motivos": json.loads(s["motivos_suspeita"])}
+                                        for s in suspeitos],
                     "dias_ate_o_corte": pz["dias_restantes"],
                     "movimentos": "entradas e saídas informadas até o corte entram nesta competência; "
                                   "depois dele viram ajuste na próxima nota",

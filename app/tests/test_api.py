@@ -175,31 +175,26 @@ def test_planilha_sem_colunas_obrigatorias(api):
     assert r.status_code == 422
 
 
-def test_lote_suspeito_vira_pendencia_da_operacao(api, monkeypatch):
-    """O detector é o do D1 (testado lá; suspeita forte exige entradas desfeitas por outra origem, o que um
-    upload sozinho não produz). Aqui o que se testa é a ligação: lote suspeito muda de estado, vira pendência
-    da operação, aparece na prévia como algo que pode mudar o valor, e não some da base (DA-2: só sinaliza)."""
-    import api.servicos as srv
-    from billing.base.detector import SinalLote
-    real = srv.pontuar_lotes
-
-    def falso(base):
-        return [SinalLote(s.lote_id, s.cliente, s.origem, s.eventos, 9.0, 0.9, 1.0, 0.9,
-                          ["90% das entradas desfeitas por outra origem em até 3 dias"])
-                if s.lote_id.startswith("LT-AURORA") else s for s in real(base)]
-    monkeypatch.setattr(srv, "pontuar_lotes", falso)
+def test_lote_suspeito_vai_para_quarentena_e_vira_pendencia_da_operacao(api):
+    """Revisão do D3, pontos 3 e 4. Antes este teste trocava o detector por um sinal falso; agora o upload
+    produz o sinal sozinho: 25 entradas de pessoas novas com data de quase dois anos atrás, num cliente cujos
+    lotes costumam ter poucas linhas (retroatividade + tamanho). O lote vai para quarentena: some da prévia
+    confirmada, aparece na projeção e vira pendência da operação. Nada é anulado."""
     rh = entrar(api, "rh.aurora")
-    antes = qtd(api.get(f"/api/orgs/{AURORA}/previa", headers=rh).json(), "Base")
-    lote = enviar(api, rh, csv(*[f"PX-{i:03d},titular,,{CNPJ_AURORA},entrada,Base,2026-11-10"
-                                 for i in range(25)])).json()           # o detector só olha lote com 20+ eventos
-    assert lote["status"] == "suspeito" and lote["placar_suspeita"] == 0.9
+    antes = api.get(f"/api/orgs/{AURORA}/previa", headers=rh).json()
+    lote = enviar(api, rh, csv(*[f"PX-{i:03d},titular,,{CNPJ_AURORA},entrada,Base,2025-01-10"
+                                 for i in range(25)])).json()
+    assert lote["status"] == "suspeito", lote
+    assert any("dias antes do envio" in m for m in lote["motivos_suspeita"])
     op = entrar(api, "op.ana")
     assert any(p["tipo"] == "lote_suspeito" and p["ref"] == f"lote:{lote['id']}"
                for p in api.get("/api/pendencias", headers=op).json())
     assert not api.get("/api/pendencias", headers=rh).json()            # a pendência é da operação
     previa = api.get(f"/api/orgs/{AURORA}/previa", headers=rh).json()
-    assert previa[0]["o_que_pode_mudar"]["lotes_suspeitos"][0]["lote"] == f"lote:{lote['id']}"
-    assert qtd(previa, "Base") == antes + 25                             # sinaliza, não tira da base
+    assert previa[0]["o_que_pode_mudar"]["lotes_suspeitos"][0]["id"] == lote["id"]
+    assert qtd(previa, "Base") == qtd(antes, "Base")                     # quarentena: fora da confirmada
+    proj = previa[0]["projecao_com_quarentena"]
+    assert proj["lotes"] == [f"lote:{lote['id']}"] and Decimal(proj["diferenca"]) > 0
 
 
 # ---------------------------------------------------------------- organização (ponto 2 na API)
