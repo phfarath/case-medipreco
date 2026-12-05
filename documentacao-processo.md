@@ -1121,3 +1121,89 @@ Revisão de segurança (FATOS): nenhum segredo nos arquivos nem no histórico do
 ## Onde a IA ajudou e onde o código decidiu
 
 A IA validou os cinco pontos, escreveu o workflow, o código, os testes, os documentos e este registro, e acompanhou as execuções pela API do GitHub. Os números dos documentos saem do motor, dos scripts e do benchmark, e cada um aponta para a fonte. O que a IA não conseguiu verificar (as capturas, o LLM, o Jev) está dito como não verificado.
+
+---
+
+# Etapa D6, proposta (05/12/2026): AgentCore e deploy em nuvem
+
+## Prompt 11 do PH (05/12/2026 20:07 BRT, na íntegra)
+
+> tem uma coisa que lembrei da entrevista, eles deram bastante enfase no Amazon Bedrock AgentCore, falaram que estão migrando a infra de IA deles pra ele
+>
+> E ai pensei, pq nao utilizarmos ele no nosso case tbm? Acredito que faria bastante sentido pra demonstrar uma solução que se encaixa na infra que eles estão adotando
+>
+> Mas nao queria refatorar tudo que fizemos até agora, principalmente depois dos 884 testes passando
+>
+> Pensei em fazer uma etapa adicional (D6) de cloud deployment e integração com AgentCore
+>
+> Queria que vc pesquisasse a documentação atual da AWS e avaliasse:
+>
+> - AgentCore Runtime pra execução do nosso agente on demand
+> - AgentCore Gateway pra disponibilizar as tools que ja construimos
+> - Identity pra autenticação e comunicação entre os serviços
+> - Policy pra uma camada adicional de segurança (caso faça sentido)
+> - Observability pra gente ter tracking das execuções
+>
+> Nao sei se precisamos do AgentCore Memory, pq ja temos o estado operacional persistido no banco, acho que nao teria necessidade agora
+>
+> A ideia seria manter todo nosso Billing Core como está, regras de negocio, calculos, fechamentos, aprovações etc e levar apenas a execução agêntica pra infra da AWS
+>
+> Pensei em deixar 2 modos de execução, local e aws_agentcore, assim os avaliadores conseguem rodar localmente sem precisar de credenciais da AWS e conseguimos manter nosso CI funcionando normalmente
+>
+> Sobre o deploy como um todo pensei em:
+>
+> - Cloudflare pra web e proteção, fastapi e banco
+> - AWS AgentCore pra infra de agentes
+> - Amazon Bedrock ou outro provider pro LLM
+>
+> Veja se faz sentido essa divisão ou se teriamos alguma alternativa melhor (inclusive hospedar tudo na AWS se for mais simples ou barato)
+>
+> Vi que o Runtime V2 ja está disponivel em SP, avalie essa possibilidade tbm
+>
+> Queria entender:
+>
+> 1. Quanto custaria essa arquitetura
+> 2. O que conseguimos utilizar dos créditos gratuitos da AWS
+> 3. Qual seria o esforço de adaptação do nosso agente
+> 4. Como ficaria a segurança e autenticação das tools
+> 5. Como preservar nossa arquitetura determinística e as aprovações humanas
+> 6. Como fazer o deploy pelo CI/CD
+> 7. Como testar efetivamente a integração com o AgentCore
+> 8. Como ficaria o fallback caso a AWS ou o LLM fique indisponivel
+>
+> Nao quero que o AgentCore seja só algo decorativo no projeto, queria usar ele de fato pra executar o agente e chamar nossas tools, mas sem dar autoria a IA sobre nenhuma regra de negocio
+>
+> Veja tbm como podemos aproveitar isso pra testar um LLM real, ja que ainda nao conseguimos medir a qualidade dele
+>
+> Antes de provisionar qualquer recurso me apresente os custos e o que precisaria mudar no código, nao quero comprometer a estabilidade do que ja construimos
+
+## O que foi feito
+
+Só pesquisa e proposta: nenhum recurso provisionado, nenhuma conta ou credencial criada, nenhum código alterado. A proposta completa, com as fontes e a data de cada uma, está em [`docs/proposta-d6-agentcore.md`](docs/proposta-d6-agentcore.md).
+
+## Fatos, hipóteses e decisões
+
+**FATOS (lidos na documentação oficial em 05/12/2026)**
+- O Runtime de nova geração (V2) é o padrão em São Paulo desde o anúncio de 12/11/2026; a tabela de regiões marca V2 ARM64 e x86_64, Gateway, Identity, Policy e Observability como disponíveis em `sa-east-1`. A página de endpoints não lista `sa-east-1` no plano de dados do Runtime (inconsistência a conferir).
+- Preços do AgentCore: Runtime V2 ARM US$ 0,1276 por vCPU-hora e US$ 0,0169 por GB-hora, por segundo; Gateway US$ 0,005 por mil chamadas; Identity sem custo pelo Runtime ou Gateway; Policy US$ 0,000025 por autorização; Observability pelo CloudWatch.
+- Policy: Cedar no Gateway, nega por padrão em ENFORCE, lê nome e argumentos da ferramenta, tem modo LOG_ONLY.
+- Em São Paulo, Policy (geração por linguagem natural) e Evaluations usam inferência global; Evaluations a partir de 14/12/2026.
+- Crédito para conta nova: US$ 100 no cadastro, mais até US$ 100 por uso; plano gratuito de 6 meses.
+
+**HIPÓTESES / NÃO CONFIRMADO**
+- Preço e disponibilidade do Claude Haiku 5.5 no Bedrock em São Paulo (a linha da Anthropic não carregou na página oficial; terceiros divergem).
+- Se o plano gratuito da AWS dá acesso ao AgentCore.
+- Custos de cenário (demo ~US$ 3/mês de AgentCore e LLM; piloto ~US$ 45) são contas nossas sobre premissas escritas na proposta.
+- Esforço de 2 a 3 dias.
+
+**DECISÕES PROPOSTAS (aguardam o PH)**
+- D6-1: o Gateway expõe só as quatro ferramentas de leitura; nenhuma ferramenta escreve; a ação continua decidida em código na FastAPI.
+- D6-2: o código escolhe as ferramentas pela intenção; o LLM só classifica com confiança baixa e reescreve o tom.
+- D6-3: a verificação que vale é a da FastAPI; resposta reprovada vira template.
+- D6-4: modo `local` é o padrão; CI sem credencial da AWS; deploy em workflow separado com OIDC e aprovação manual.
+- D6-5: hospedagem recomendada tudo na AWS em São Paulo (Lightsail com o SQLite como está); a Cloudflare só na borda, se quiser. Cloudflare para FastAPI e banco exigiria reescrever a persistência.
+- D6-6: AgentCore Memory e Evaluations fora; o estado já está no banco e o benchmark próprio mede o LLM.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA leu a documentação e as páginas de preço (por agentes de leitura, cada página com data), fez as contas dos cenários a partir dos preços lidos, mapeou o código atual do agente e escreveu a proposta e este registro. Onde a página oficial não mostrou o dado (preço do Haiku no Bedrock, acesso do plano gratuito), a proposta diz "não confirmado".
