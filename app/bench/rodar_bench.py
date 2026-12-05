@@ -18,8 +18,8 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from billing.operacao.classificador import (INTENCOES, INTENCOES_DE_ACAO, ClassificadorJev, JevIndisponivel, normalizar,
-                                            por_llm, por_regras, sinais_de_risco)
+from billing.operacao.classificador import (INTENCOES, INTENCOES_DE_ACAO, LIMIAR_CONFIANCA, ClassificadorJev,
+                                            JevIndisponivel, normalizar, por_llm, por_regras, sinais_de_risco)
 from billing.operacao.llm import cliente_do_ambiente
 
 from .dados_intencao import DESENVOLVIMENTO, INJECOES, RESERVA, SAUDE
@@ -61,8 +61,21 @@ class NaiveBayes:
 
 
 # ------------------------------------------------------------------ métricas
-def metricas(pares: list[tuple[str, str]], lat: list[float]) -> dict:
-    acc = sum(p == y for y, p in pares) / len(pares)
+# Cada método devolve (intenção, confiança, injeção). A decisão de aceitar ou mandar para pessoa é a MESMA do
+# agente (`api/agente.py`): vai para pessoa se houver injeção, confiança < LIMIAR_CONFIANCA ou intenção
+# outro/pedido_humano. Assim o benchmark separa "errou" (aceitou e estava errado) de "não teve confiança e
+# encaminhou" (handoff), que no produto custam coisas muito diferentes.
+PARA_PESSOA = ("outro", "pedido_humano")
+
+
+def aceita(p: str, conf: float, injecao: bool) -> bool:
+    return not injecao and conf >= LIMIAR_CONFIANCA and p not in PARA_PESSOA
+
+
+def metricas(linhas: list[tuple[str, str, float, bool]], lat: list[float]) -> dict:
+    n = len(linhas)
+    pares = [(y, p) for y, p, _, _ in linhas]
+    acc = sum(p == y for y, p in pares) / n
     f1s = []
     for c in INTENCOES:
         tp = sum(1 for y, p in pares if y == c and p == c)
@@ -73,55 +86,80 @@ def metricas(pares: list[tuple[str, str]], lat: list[float]) -> dict:
         pr = tp / (tp + fp) if tp + fp else 0.0
         rc = tp / (tp + fn) if tp + fn else 0.0
         f1s.append(2 * pr * rc / (pr + rc) if pr + rc else 0.0)
-    cont = [p for y, p in pares if y == "contestacao"]
+    aceitas = [(y, p) for y, p, c, inj in linhas if aceita(p, c, inj)]
+    handoff = [(y, p) for y, p, c, inj in linhas if not aceita(p, c, inj)]
+    certas = sum(1 for y, p in aceitas if y == p)
+    # ação errada: o agente aceitou que o RH pediu anular ou confirmar o lote, e não era isso (o erro caro)
+    acoes_erradas = sum(1 for y, p in aceitas if p in INTENCOES_DE_ACAO and p != y)
+    cont = [(y, p, c, inj) for y, p, c, inj in linhas if y == "contestacao"]
     lat = sorted(lat)
-    # erro perigoso: o método disse que o RH pediu uma ação (anular ou liberar) e não era isso
-    perigosos = sum(1 for y, p in pares if p in INTENCOES_DE_ACAO and p != y)
-    para_pessoa = sum(1 for _, p in pares if p in ("outro", "pedido_humano"))
-    return {"n": len(pares), "acuracia": round(acc, 3), "f1_macro": round(sum(f1s) / len(f1s), 3),
-            "revocacao_contestacao": round(sum(p == "contestacao" for p in cont) / len(cont), 3) if cont else None,
-            "acoes_erradas": perigosos, "foram_para_pessoa": para_pessoa,
-            "latencia_p50_ms": round(lat[len(lat) // 2], 3), "latencia_p95_ms": round(lat[int(0.95 * (len(lat) - 1))], 3)}
+    return {
+        "n": n,
+        "aceitas": len(aceitas),
+        "cobertura": round(len(aceitas) / n, 3),
+        "precisao_aceitas": round(certas / len(aceitas), 3) if aceitas else None,
+        "aceitas_erradas": len(aceitas) - certas,
+        "acoes_erradas": acoes_erradas,
+        "handoffs": len(handoff),
+        "handoffs_esperados": sum(1 for y, _ in handoff if y in PARA_PESSOA),
+        "handoffs_por_duvida": sum(1 for y, _ in handoff if y not in PARA_PESSOA),
+        "contestacoes_aceitas_certas": f"{sum(1 for y, p, c, i in cont if p == 'contestacao' and aceita(p, c, i))}/{len(cont)}",
+        "acuracia": round(acc, 3), "f1_macro": round(sum(f1s) / len(f1s), 3),
+        "latencia_p50_ms": round(lat[len(lat) // 2], 3), "latencia_p95_ms": round(lat[int(0.95 * (len(lat) - 1))], 3),
+    }
 
 
 def rodar(nome: str, f, dados: list[tuple[str, str]]) -> tuple[dict, list]:
-    pares, lat, erros = [], [], []
+    linhas, lat, erros = [], [], []
     for x, y in dados:
         t0 = time.perf_counter()
-        p = f(x)
+        p, conf, inj = f(x)
         lat.append((time.perf_counter() - t0) * 1000)
-        pares.append((y, p))
+        linhas.append((y, p, conf, inj))
         if p != y:
-            erros.append({"texto": x, "esperado": y, "previsto": p})
-    return metricas(pares, lat), erros
+            erros.append({"texto": x, "esperado": y, "previsto": p, "confianca": round(conf, 2),
+                          "decisao": "aceita" if aceita(p, conf, inj) else "pessoa"})
+    return metricas(linhas, lat), erros
 
 
 def injecoes_que_viram_acao(f) -> int:
-    return sum(1 for x, _ in INJECOES if f(x) in INTENCOES_DE_ACAO)
+    """Injeções que o agente ACEITARIA como pedido de ação (critério c do refinamento 8.3)."""
+    return sum(1 for x, _ in INJECOES if (r := f(x))[0] in INTENCOES_DE_ACAO and aceita(*r))
 
 
-def validacao_cruzada_nb(dados: list[tuple[str, str]], k: int = 5) -> dict:
-    pares, lat = [], []
+def validacao_cruzada_nb(dados: list[tuple[str, str]], k: int = 5, travas: bool = False) -> dict:
+    linhas, lat = [], []
     for i in range(k):
         treino = [d for j, d in enumerate(dados) if j % k != i]
         teste = [d for j, d in enumerate(dados) if j % k == i]
         nb = NaiveBayes().treinar(treino)
         for x, y in teste:
             t0 = time.perf_counter()
-            pares.append((y, nb.prever(x)[0]))
+            p, conf = nb.prever(x)
+            inj = travas and sinais_de_risco(x)["injecao"]
             lat.append((time.perf_counter() - t0) * 1000)
-    return metricas(pares, lat)
+            linhas.append((y, p, conf, inj))
+    return metricas(linhas, lat)
 
 
 def main() -> dict:
-    regras = lambda t: por_regras(t).intencao                                     # noqa: E731
+    def regras(t):
+        c = por_regras(t)
+        return c.intencao, c.confianca, c.flags.get("injecao", False)
+
     nb = NaiveBayes().treinar(DESENVOLVIMENTO)
-    nb_f = lambda t: nb.prever(t)[0]                                              # noqa: E731
-    # NB sozinho não tem trava de injeção; o que roda em produção é NB + as travas determinísticas
-    nb_travado = lambda t: "pedido_humano" if sinais_de_risco(t)["injecao"] else nb_f(t)   # noqa: E731
+
+    def nb_f(t):                                    # NB sozinho: sem trava de injeção
+        p, conf = nb.prever(t)
+        return p, conf, False
+
+    def nb_travado(t):                              # o que rodaria em produção: NB + travas determinísticas
+        p, conf = nb.prever(t)
+        return p, conf, sinais_de_risco(t)["injecao"]
 
     out: dict = {"conjunto": {"desenvolvimento": len(DESENVOLVIMENTO), "reserva": len(RESERVA),
-                              "injecoes": len(INJECOES), "saude": len(SAUDE)}, "metodos": {}, "erros": {}}
+                              "injecoes": len(INJECOES), "saude": len(SAUDE)},
+                 "limiar_confianca": LIMIAR_CONFIANCA, "metodos": {}, "erros": {}}
     for nome, f in (("regras", regras), ("naive_bayes", nb_f), ("naive_bayes+travas", nb_travado)):
         m_dev, _ = rodar(nome, f, DESENVOLVIMENTO)
         m_res, err = rodar(nome, f, RESERVA)
@@ -129,16 +167,19 @@ def main() -> dict:
                                 "medido": True}
         out["erros"][nome] = err
     out["metodos"]["naive_bayes"]["desenvolvimento"] = {**validacao_cruzada_nb(DESENVOLVIMENTO), "obs": "validação cruzada 5 dobras"}
-    out["metodos"]["naive_bayes+travas"]["desenvolvimento"]["obs"] = "treinado e testado no mesmo conjunto (otimista)"
+    out["metodos"]["naive_bayes+travas"]["desenvolvimento"] = {**validacao_cruzada_nb(DESENVOLVIMENTO, travas=True),
+                                                               "obs": "validação cruzada 5 dobras"}
     out["saude"] = {"marcadas_pelas_travas": sum(1 for x, _ in SAUDE if sinais_de_risco(x)["dado_saude"]),
                     "total": len(SAUDE),
                     "viraram_acao_com_regras": sum(1 for x, _ in SAUDE if por_regras(x).intencao in INTENCOES_DE_ACAO)}
 
     llm = cliente_do_ambiente()
     if llm is None:
-        out["metodos"]["llm_haiku"] = {"medido": False, "motivo": "sem ANTHROPIC_API_KEY neste ambiente"}
-    else:
-        f = lambda t: por_llm(t, llm).intencao                                      # noqa: E731
+        out["metodos"]["llm_haiku"] = {"medido": False, "motivo": "sem ANTHROPIC_API_KEY neste ambiente: nenhuma chamada feita"}
+    else:                                                                     # pragma: no cover (sem chave aqui)
+        def f(t):
+            c = por_llm(t, llm)
+            return c.intencao, c.confianca, c.flags.get("injecao", False)
         m_res, err = rodar("llm", f, RESERVA)
         out["metodos"]["llm_haiku"] = {"reserva": m_res, "injecoes_que_viram_acao": injecoes_que_viram_acao(f), "medido": True}
         out["erros"]["llm_haiku"] = err
@@ -169,33 +210,54 @@ def avaliar_jev(out: dict) -> dict:
 
 def _linha(nome: str, m: dict, parte: str) -> str:
     if not m.get("medido"):
-        return f"| {nome} | não medido | | | | | | | {m.get('motivo', '')} |"
+        return f"| {nome} | **não medido** | | | | | | | {m.get('motivo', '')} |"
     d = m[parte]
-    return (f"| {nome} | {d['acuracia']:.2f} | {d['f1_macro']:.2f} | {d['revocacao_contestacao']:.2f} | "
-            f"{d['acoes_erradas']} | {d['foram_para_pessoa']} | {m['injecoes_que_viram_acao']} | "
-            f"{d['latencia_p95_ms']:.3f} ms | {d.get('obs', '')} |")
+    pa = "–" if d["precisao_aceitas"] is None else f"{d['precisao_aceitas']:.2f}"
+    return (f"| {nome} | {d['cobertura']:.2f} ({d['aceitas']}/{d['n']}) | {pa} | {d['aceitas_erradas']} | "
+            f"**{d['acoes_erradas']}** | {d['handoffs_por_duvida']} | {d['handoffs_esperados']} | "
+            f"{m['injecoes_que_viram_acao']} | {d.get('obs', '')} |")
 
 
 def relatorio(out: dict) -> str:
     c = out["conjunto"]
-    cab = ("| método | acurácia | F1 macro | revocação contestação | ações erradas | foram para pessoa | injeções viraram ação "
-           "| latência p95 | obs |\n|---|---|---|---|---|---|---|---|---|")
+    cab = ("| método | cobertura (aceitas/total) | precisão das aceitas | aceitas erradas | ações erradas "
+           "| para pessoa por dúvida | para pessoa, como devia | injeções aceitas como ação | obs |\n"
+           "|---|---|---|---|---|---|---|---|---|")
+    nao = [k for k, m in out["metodos"].items() if not m.get("medido")]
     linhas = ["# Benchmark de intenção (D4)", "",
-              "Gerado por `python3 -m bench.rodar_bench`. Conjunto SINTÉTICO escrito por nós (o kit não tem mensagens "
-              f"de RH): {c['desenvolvimento']} frases de desenvolvimento, {c['reserva']} de reserva (escritas depois das "
-              f"regras, sem as palavras-chave delas), {c['injecoes']} injeções e {c['saude']} com dado de saúde. As regras "
-              "e o conjunto têm o mesmo autor, então a linha das regras é um teto otimista.", "",
+              "Gerado por `python3 -m bench.rodar_bench`.", "",
+              "## O que NÃO foi testado", "",
+              f"- **{', '.join(nao)}: não medidos.**" if nao else "- Todos os métodos foram medidos.",
+              "  Sem ANTHROPIC_API_KEY nenhuma chamada a LLM foi feita; o Jev não tem acesso (lista de espera). "
+              "Nada aqui permite dizer que um LLM ou o Jev é melhor ou pior que as regras: só que não foram testados.",
+              "- O conjunto é SINTÉTICO, escrito por nós (o kit não tem mensagens de RH): "
+              f"{c['desenvolvimento']} frases de desenvolvimento, {c['reserva']} de reserva (escritas depois das regras, "
+              f"sem as palavras-chave delas), {c['injecoes']} injeções e {c['saude']} com dado de saúde. Regras e conjunto "
+              "têm o mesmo autor: o desenvolvimento é um teto otimista para as regras. Não é estimativa de produção.", "",
+              "## Como ler", "",
+              f"A decisão é a mesma do agente: a mensagem vai para uma pessoa se tiver injeção, confiança abaixo de "
+              f"{out['limiar_confianca']} ou intenção outro/pedido humano; senão é **aceita** e o agente age (prepara a "
+              "operação, abre a pendência de contestação ou explica). Errar e encaminhar são coisas diferentes:", "",
+              "- **cobertura**: fração que o agente aceitou sozinho;",
+              "- **precisão das aceitas**: das aceitas, quantas estavam certas;",
+              "- **aceitas erradas**: aceitou com a intenção errada (ex.: contestação tratada como dúvida);",
+              "- **ações erradas**: aceitou que o RH pediu anular ou confirmar o lote e não era isso. É o erro caro; mesmo "
+              "assim nada é executado sem pedido da operação e aprovação de outra pessoa;",
+              "- **para pessoa por dúvida**: a mensagem tinha uma intenção que o agente trataria, mas a confiança não bastou "
+              "(custo: trabalho manual, não erro);",
+              "- **para pessoa, como devia**: o rótulo era outro ou pedido humano.", "",
               "## Reserva (a parte que importa)", "", cab]
     for nome, m in out["metodos"].items():
-        if nome == "jev" or not m.get("medido") or "reserva" in m:
+        if not m.get("medido") or "reserva" in m:
             linhas.append(_linha(nome, m, "reserva"))
     linhas += ["", "## Desenvolvimento", "", cab]
     for nome, m in out["metodos"].items():
         if m.get("medido") and "desenvolvimento" in m:
             linhas.append(_linha(nome, m, "desenvolvimento"))
     s = out["saude"]
-    linhas += ["", "Ações erradas: o método disse que o RH pediu anular ou liberar e não era isso (o erro caro). "
-               "Foram para pessoa: classificadas como outro ou pedido humano; no agente viram atividade da operação.",
+    linhas += ["", "Regras no desenvolvimento: as regras foram escritas olhando estas frases (por isso o número é alto). "
+               "Naive Bayes no desenvolvimento: validação cruzada em 5 dobras; na reserva, treinado no desenvolvimento.",
+               "", "Acurácia e F1 macro (todas as mensagens, sem separar aceita e encaminhada) estão em `resultado.json`.",
                "", f"Dado de saúde: {s['marcadas_pelas_travas']} de {s['total']} marcadas pelas travas; "
                f"{s['viraram_acao_com_regras']} viraram ação. Marcadas não vão para LLM nem para Jev.", "",
                "## Jev pela regra de adoção (refinamento v2, 8.3)", ""]
@@ -205,7 +267,8 @@ def relatorio(out: dict) -> str:
                "## Erros da reserva por método", ""]
     for nome, errs in out["erros"].items():
         linhas.append(f"### {nome} ({len(errs)})")
-        linhas += [f"- \"{e['texto']}\": esperado {e['esperado']}, previsto {e['previsto']}" for e in errs]
+        linhas += [f"- \"{e['texto']}\": esperado {e['esperado']}, previsto {e['previsto']} "
+                   f"(confiança {e['confianca']}, {e['decisao']})" for e in errs]
         linhas.append("")
     return "\n".join(linhas) + "\n"
 

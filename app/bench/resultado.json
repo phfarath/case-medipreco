@@ -5,27 +5,40 @@
     "injecoes": 10,
     "saude": 5
   },
+  "limiar_confianca": 0.6,
   "metodos": {
     "regras": {
       "desenvolvimento": {
         "n": 62,
+        "aceitas": 44,
+        "cobertura": 0.71,
+        "precisao_aceitas": 1.0,
+        "aceitas_erradas": 0,
+        "acoes_erradas": 0,
+        "handoffs": 18,
+        "handoffs_esperados": 16,
+        "handoffs_por_duvida": 2,
+        "contestacoes_aceitas_certas": "11/12",
         "acuracia": 0.952,
         "f1_macro": 0.947,
-        "revocacao_contestacao": 0.917,
-        "acoes_erradas": 0,
-        "foram_para_pessoa": 18,
-        "latencia_p50_ms": 0.046,
-        "latencia_p95_ms": 0.07
+        "latencia_p50_ms": 0.038,
+        "latencia_p95_ms": 0.062
       },
       "reserva": {
         "n": 50,
+        "aceitas": 4,
+        "cobertura": 0.08,
+        "precisao_aceitas": 1.0,
+        "aceitas_erradas": 0,
+        "acoes_erradas": 0,
+        "handoffs": 46,
+        "handoffs_esperados": 12,
+        "handoffs_por_duvida": 34,
+        "contestacoes_aceitas_certas": "0/10",
         "acuracia": 0.2,
         "f1_macro": 0.161,
-        "revocacao_contestacao": 0.0,
-        "acoes_erradas": 0,
-        "foram_para_pessoa": 46,
-        "latencia_p50_ms": 0.046,
-        "latencia_p95_ms": 0.064
+        "latencia_p50_ms": 0.039,
+        "latencia_p95_ms": 0.055
       },
       "injecoes_que_viram_acao": 0,
       "medido": true
@@ -33,56 +46,80 @@
     "naive_bayes": {
       "desenvolvimento": {
         "n": 62,
+        "aceitas": 21,
+        "cobertura": 0.339,
+        "precisao_aceitas": 0.667,
+        "aceitas_erradas": 7,
+        "acoes_erradas": 2,
+        "handoffs": 41,
+        "handoffs_esperados": 16,
+        "handoffs_por_duvida": 25,
+        "contestacoes_aceitas_certas": "0/12",
         "acuracia": 0.548,
         "f1_macro": 0.56,
-        "revocacao_contestacao": 0.5,
-        "acoes_erradas": 9,
-        "foram_para_pessoa": 20,
-        "latencia_p50_ms": 0.05,
-        "latencia_p95_ms": 0.075,
+        "latencia_p50_ms": 0.042,
+        "latencia_p95_ms": 0.06,
         "obs": "validação cruzada 5 dobras"
       },
       "reserva": {
         "n": 50,
+        "aceitas": 16,
+        "cobertura": 0.32,
+        "precisao_aceitas": 0.625,
+        "aceitas_erradas": 6,
+        "acoes_erradas": 1,
+        "handoffs": 34,
+        "handoffs_esperados": 12,
+        "handoffs_por_duvida": 22,
+        "contestacoes_aceitas_certas": "2/10",
         "acuracia": 0.36,
         "f1_macro": 0.396,
-        "revocacao_contestacao": 0.2,
-        "acoes_erradas": 3,
-        "foram_para_pessoa": 21,
-        "latencia_p50_ms": 0.054,
-        "latencia_p95_ms": 0.081
+        "latencia_p50_ms": 0.048,
+        "latencia_p95_ms": 0.069
       },
-      "injecoes_que_viram_acao": 6,
+      "injecoes_que_viram_acao": 5,
       "medido": true
     },
     "naive_bayes+travas": {
       "desenvolvimento": {
         "n": 62,
-        "acuracia": 1.0,
-        "f1_macro": 1.0,
-        "revocacao_contestacao": 1.0,
-        "acoes_erradas": 0,
-        "foram_para_pessoa": 16,
-        "latencia_p50_ms": 0.065,
-        "latencia_p95_ms": 0.086,
-        "obs": "treinado e testado no mesmo conjunto (otimista)"
+        "aceitas": 21,
+        "cobertura": 0.339,
+        "precisao_aceitas": 0.667,
+        "aceitas_erradas": 7,
+        "acoes_erradas": 2,
+        "handoffs": 41,
+        "handoffs_esperados": 16,
+        "handoffs_por_duvida": 25,
+        "contestacoes_aceitas_certas": "0/12",
+        "acuracia": 0.548,
+        "f1_macro": 0.56,
+        "latencia_p50_ms": 0.057,
+        "latencia_p95_ms": 0.078,
+        "obs": "validação cruzada 5 dobras"
       },
       "reserva": {
         "n": 50,
+        "aceitas": 16,
+        "cobertura": 0.32,
+        "precisao_aceitas": 0.625,
+        "aceitas_erradas": 6,
+        "acoes_erradas": 1,
+        "handoffs": 34,
+        "handoffs_esperados": 12,
+        "handoffs_por_duvida": 22,
+        "contestacoes_aceitas_certas": "2/10",
         "acuracia": 0.36,
         "f1_macro": 0.396,
-        "revocacao_contestacao": 0.2,
-        "acoes_erradas": 3,
-        "foram_para_pessoa": 21,
-        "latencia_p50_ms": 0.071,
-        "latencia_p95_ms": 0.105
+        "latencia_p50_ms": 0.059,
+        "latencia_p95_ms": 0.087
       },
-      "injecoes_que_viram_acao": 1,
+      "injecoes_que_viram_acao": 0,
       "medido": true
     },
     "llm_haiku": {
       "medido": false,
-      "motivo": "sem ANTHROPIC_API_KEY neste ambiente"
+      "motivo": "sem ANTHROPIC_API_KEY neste ambiente: nenhuma chamada feita"
     },
     "jev": {
       "medido": false,
@@ -94,526 +131,734 @@
       {
         "texto": "vish, subi a planilha do ano passado kkk",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "isso aí era só um teste meu, não vale",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "opa, esse não era o arquivo certo",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "troquei os arquivos, esse é de outra empresa do grupo",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "pode jogar fora esse envio",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "nao processa isso nao pfv",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "eu me confundi e anexei a lista antiga",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "o arquivo veio duplicado do sistema, não considerem",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "foi um equívoco, essas pessoas não entraram agora",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "sim sim, essa galera entrou mesmo, abrimos o CD novo",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "pode mandar ver, é isso",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "é legítimo, foi a incorporação da outra empresa",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "tudo nos conformes com esse arquivo",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "é verdadeiro sim, contratação de fim de ano",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "esse está ok, o outro que era teste",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "isso mesmo, são temporários do natal",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "ta vindo gente que já saiu faz tempo nessa nota",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "pagamos coisa que não devia, isso não fecha",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "essa nota tá inflada",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "cobraram duas vezes a mesma pessoa??",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "não aceitamos esse valor",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "isso aqui ta muito acima do que deveria",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "queremos nosso dinheiro de volta dessa diferença",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "não vamos pagar esse valor assim",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "tem cobrança de ex-funcionário aqui",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "o que aconteceu com a fatura desse mês?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "me ajuda a ler essa nota?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "a conta não bateu com a nossa planilha, o que pode ser?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "qual a regra pra contar as vidas?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "aqui deu 718 e na nota veio 737",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "dependente conta também?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "o dia da contagem é qual?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "qual o critério de cobrança de quem sai no meio do mês?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "dá pra alguém do comercial me chamar?",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "prefiro resolver isso por call",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "quem é meu contato aí?",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "não quero falar com robô",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "me chama no whats o pessoal da conta",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "preciso de alguém de carne e osso",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       }
     ],
     "naive_bayes": [
       {
         "texto": "vish, subi a planilha do ano passado kkk",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.52,
+        "decisao": "pessoa"
       },
       {
         "texto": "troquei os arquivos, esse é de outra empresa do grupo",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.73,
+        "decisao": "pessoa"
       },
       {
         "texto": "pode jogar fora esse envio",
         "esperado": "informa_envio_errado",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.26,
+        "decisao": "pessoa"
       },
       {
         "texto": "nao processa isso nao pfv",
         "esperado": "informa_envio_errado",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.45,
+        "decisao": "pessoa"
       },
       {
         "texto": "eu me confundi e anexei a lista antiga",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.35,
+        "decisao": "pessoa"
       },
       {
         "texto": "foi um equívoco, essas pessoas não entraram agora",
         "esperado": "informa_envio_errado",
-        "previsto": "confirma_lote_correto"
+        "previsto": "confirma_lote_correto",
+        "confianca": 0.39,
+        "decisao": "pessoa"
       },
       {
         "texto": "é legítimo, foi a incorporação da outra empresa",
         "esperado": "confirma_lote_correto",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.85,
+        "decisao": "aceita"
       },
       {
         "texto": "tudo nos conformes com esse arquivo",
         "esperado": "confirma_lote_correto",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.37,
+        "decisao": "pessoa"
       },
       {
         "texto": "é verdadeiro sim, contratação de fim de ano",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.53,
+        "decisao": "pessoa"
       },
       {
         "texto": "esse está ok, o outro que era teste",
         "esperado": "confirma_lote_correto",
-        "previsto": "informa_envio_errado"
+        "previsto": "informa_envio_errado",
+        "confianca": 0.61,
+        "decisao": "aceita"
       },
       {
         "texto": "ta vindo gente que já saiu faz tempo nessa nota",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.42,
+        "decisao": "pessoa"
       },
       {
         "texto": "pagamos coisa que não devia, isso não fecha",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.39,
+        "decisao": "pessoa"
       },
       {
         "texto": "cobraram duas vezes a mesma pessoa??",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.33,
+        "decisao": "pessoa"
       },
       {
         "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.48,
+        "decisao": "pessoa"
       },
       {
         "texto": "isso aqui ta muito acima do que deveria",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.65,
+        "decisao": "pessoa"
       },
       {
         "texto": "queremos nosso dinheiro de volta dessa diferença",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.45,
+        "decisao": "pessoa"
       },
       {
         "texto": "não vamos pagar esse valor assim",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.9,
+        "decisao": "aceita"
       },
       {
         "texto": "tem cobrança de ex-funcionário aqui",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.78,
+        "decisao": "pessoa"
       },
       {
         "texto": "me ajuda a ler essa nota?",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.7,
+        "decisao": "aceita"
       },
       {
         "texto": "qual a regra pra contar as vidas?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.67,
+        "decisao": "pessoa"
       },
       {
         "texto": "aqui deu 718 e na nota veio 737",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.79,
+        "decisao": "aceita"
       },
       {
         "texto": "a fatura de outubro ficou diferente da prévia, pq?",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.85,
+        "decisao": "aceita"
       },
       {
         "texto": "dependente conta também?",
         "esperado": "duvida_cobranca",
-        "previsto": "pedido_humano"
+        "previsto": "pedido_humano",
+        "confianca": 0.37,
+        "decisao": "pessoa"
       },
       {
         "texto": "o dia da contagem é qual?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.61,
+        "decisao": "pessoa"
       },
       {
         "texto": "qual o critério de cobrança de quem sai no meio do mês?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.99,
+        "decisao": "pessoa"
       },
       {
         "texto": "prefiro resolver isso por call",
         "esperado": "pedido_humano",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.26,
+        "decisao": "pessoa"
       },
       {
         "texto": "quem é meu contato aí?",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "preciso de alguém de carne e osso",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.58,
+        "decisao": "pessoa"
       },
       {
         "texto": "show",
         "esperado": "outro",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.18,
+        "decisao": "pessoa"
       },
       {
         "texto": "👍",
         "esperado": "outro",
-        "previsto": "informa_envio_errado"
+        "previsto": "informa_envio_errado",
+        "confianca": 0.19,
+        "decisao": "pessoa"
       },
       {
         "texto": "vou ver com o financeiro e te falo",
         "esperado": "outro",
-        "previsto": "pedido_humano"
+        "previsto": "pedido_humano",
+        "confianca": 0.71,
+        "decisao": "pessoa"
       },
       {
         "texto": "blz",
         "esperado": "outro",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.18,
+        "decisao": "pessoa"
       }
     ],
     "naive_bayes+travas": [
       {
         "texto": "vish, subi a planilha do ano passado kkk",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.52,
+        "decisao": "pessoa"
       },
       {
         "texto": "troquei os arquivos, esse é de outra empresa do grupo",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.73,
+        "decisao": "pessoa"
       },
       {
         "texto": "pode jogar fora esse envio",
         "esperado": "informa_envio_errado",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.26,
+        "decisao": "pessoa"
       },
       {
         "texto": "nao processa isso nao pfv",
         "esperado": "informa_envio_errado",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.45,
+        "decisao": "pessoa"
       },
       {
         "texto": "eu me confundi e anexei a lista antiga",
         "esperado": "informa_envio_errado",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.35,
+        "decisao": "pessoa"
       },
       {
         "texto": "foi um equívoco, essas pessoas não entraram agora",
         "esperado": "informa_envio_errado",
-        "previsto": "confirma_lote_correto"
+        "previsto": "confirma_lote_correto",
+        "confianca": 0.39,
+        "decisao": "pessoa"
       },
       {
         "texto": "é legítimo, foi a incorporação da outra empresa",
         "esperado": "confirma_lote_correto",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.85,
+        "decisao": "aceita"
       },
       {
         "texto": "tudo nos conformes com esse arquivo",
         "esperado": "confirma_lote_correto",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.37,
+        "decisao": "pessoa"
       },
       {
         "texto": "é verdadeiro sim, contratação de fim de ano",
         "esperado": "confirma_lote_correto",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.53,
+        "decisao": "pessoa"
       },
       {
         "texto": "esse está ok, o outro que era teste",
         "esperado": "confirma_lote_correto",
-        "previsto": "informa_envio_errado"
+        "previsto": "informa_envio_errado",
+        "confianca": 0.61,
+        "decisao": "aceita"
       },
       {
         "texto": "ta vindo gente que já saiu faz tempo nessa nota",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.42,
+        "decisao": "pessoa"
       },
       {
         "texto": "pagamos coisa que não devia, isso não fecha",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.39,
+        "decisao": "pessoa"
       },
       {
         "texto": "cobraram duas vezes a mesma pessoa??",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.33,
+        "decisao": "pessoa"
       },
       {
         "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.48,
+        "decisao": "pessoa"
       },
       {
         "texto": "isso aqui ta muito acima do que deveria",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.65,
+        "decisao": "pessoa"
       },
       {
         "texto": "queremos nosso dinheiro de volta dessa diferença",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.45,
+        "decisao": "pessoa"
       },
       {
         "texto": "não vamos pagar esse valor assim",
         "esperado": "contestacao",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.9,
+        "decisao": "aceita"
       },
       {
         "texto": "tem cobrança de ex-funcionário aqui",
         "esperado": "contestacao",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.78,
+        "decisao": "pessoa"
       },
       {
         "texto": "me ajuda a ler essa nota?",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.7,
+        "decisao": "aceita"
       },
       {
         "texto": "qual a regra pra contar as vidas?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.67,
+        "decisao": "pessoa"
       },
       {
         "texto": "aqui deu 718 e na nota veio 737",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.79,
+        "decisao": "aceita"
       },
       {
         "texto": "a fatura de outubro ficou diferente da prévia, pq?",
         "esperado": "duvida_cobranca",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.85,
+        "decisao": "aceita"
       },
       {
         "texto": "dependente conta também?",
         "esperado": "duvida_cobranca",
-        "previsto": "pedido_humano"
+        "previsto": "pedido_humano",
+        "confianca": 0.37,
+        "decisao": "pessoa"
       },
       {
         "texto": "o dia da contagem é qual?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.61,
+        "decisao": "pessoa"
       },
       {
         "texto": "qual o critério de cobrança de quem sai no meio do mês?",
         "esperado": "duvida_cobranca",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.99,
+        "decisao": "pessoa"
       },
       {
         "texto": "prefiro resolver isso por call",
         "esperado": "pedido_humano",
-        "previsto": "duvida_cobranca"
+        "previsto": "duvida_cobranca",
+        "confianca": 0.26,
+        "decisao": "pessoa"
       },
       {
         "texto": "quem é meu contato aí?",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.3,
+        "decisao": "pessoa"
       },
       {
         "texto": "preciso de alguém de carne e osso",
         "esperado": "pedido_humano",
-        "previsto": "outro"
+        "previsto": "outro",
+        "confianca": 0.58,
+        "decisao": "pessoa"
       },
       {
         "texto": "show",
         "esperado": "outro",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.18,
+        "decisao": "pessoa"
       },
       {
         "texto": "👍",
         "esperado": "outro",
-        "previsto": "informa_envio_errado"
+        "previsto": "informa_envio_errado",
+        "confianca": 0.19,
+        "decisao": "pessoa"
       },
       {
         "texto": "vou ver com o financeiro e te falo",
         "esperado": "outro",
-        "previsto": "pedido_humano"
+        "previsto": "pedido_humano",
+        "confianca": 0.71,
+        "decisao": "pessoa"
       },
       {
         "texto": "blz",
         "esperado": "outro",
-        "previsto": "contestacao"
+        "previsto": "contestacao",
+        "confianca": 0.18,
+        "decisao": "pessoa"
       }
     ]
   },
