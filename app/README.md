@@ -1,12 +1,13 @@
-# Billing Medipreço: D1 a D3 (base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API e portal)
+# Billing Medipreço: D1 a D4 (base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API, portal e agente operacional)
 
-Protótipo dos dias 1 a 3 do plano do `refinamento-v2.md` (seção 10). Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Sem IA.
+Protótipo dos dias 1 a 4 do plano do `refinamento-v2.md` (seção 10). Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Regras e valores são código; o agente (D4) só lê por ferramentas e prepara propostas que pessoas aprovam. Funciona sem chave de LLM.
 
 ```bash
 cd app
-python3 -m pytest -q        # 759 testes, cerca de 1 min
+python3 -m pytest -q        # 845 testes, cerca de 1 min
 python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
 python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
+python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
 ```
 
 ## O que tem aqui
@@ -22,6 +23,12 @@ python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 0
 | `billing/acesso.py`, `billing/config.py`, `billing/saida_agente.py` | Revisão do D2: escopo por organização em toda leitura, segredos por ambiente, saída do agente por lista de campos permitidos |
 | `api/` | D3: login de demonstração e token, armazém do workspace (SQLite), ingestão de planilha, serviços e rotas FastAPI |
 | `portal/` | D3: portal Next.js (workspace do cliente e Studio), exportado como site estático e servido pelo FastAPI |
+| `billing/core/simulador.py` | Revisão do D3: simulador comercial (faixa por volume x progressiva) sobre o motor |
+| `billing/base/detector_chegada.py` | Revisão do D3: detector de lote suspeito no momento do upload, só com o histórico anterior |
+| `billing/faturamento/` | Revisão do D3: emissor, cobrador e banco simulados (desligados em produção), faturas e conciliação de recebimento |
+| `billing/operacao/` | D4: estado operacional por organização, classificador em cadeia (regras, Jev, LLM sob demanda), fatos e verificador de resposta |
+| `api/agente.py` | D4: workflows W2, W4, W9 e W10, conversas iniciadas pelo agente, operações com quatro olhos e trilha |
+| `bench/` | D4: benchmark de intenção regras x Naive Bayes x LLM x Jev (conjunto sintético) |
 | `billing/ajustes/` | D2: ajustes com aprovação humana e idempotência; Bravo em duas parcelas, sem dupla devolução |
 | `contratos/` | Os 6 contratos em YAML; cada parâmetro cita a cláusula e diz se é `confirmado` ou `hipotese`. `clausulas/` tem o texto literal extraído dos PDFs |
 | `dados/anulacoes.yaml` | Seed da anulação da carga Delta de 07/10 (conhecida em 09/10 16:05) |
@@ -89,5 +96,33 @@ Jornada do RH: entrar como `rh.aurora`, enviar uma planilha em Movimentações (
 | `GET /api/ref/{ref}`, `/api/caminho/{ref}`, `/api/agente/ref/{ref}` | Memória de cálculo (humana, caminho, versão do agente) |
 | `/api/studio/...` | Conciliação, fechamentos e ajustes (operação propõe, outra pessoa aprova) |
 
-Toda escrita exige o cabeçalho `Idempotency-Key`. Nenhum corpo aceita valor em dinheiro nem nome de quem propõe ou aprova.
+Toda escrita exige o cabeçalho `Idempotency-Key` (reservada antes da operação; pedido igual em andamento dá 409). Nenhum corpo aceita valor em dinheiro nem nome de quem propõe ou aprova.
+
+## Revisão do D3 e agente operacional (D4)
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/studio/simulador/{contrato}` | Varre quantidades de vidas e compara faixa por volume com progressiva |
+| `GET /api/studio/fechamentos/janela/{contrato}/{competencia}` | Quando a competência pode fechar e o que bloqueia |
+| `POST /api/studio/lotes/{id}/liberar` | Libera um lote da quarentena (operação, com motivo) |
+| `GET/POST /api/studio/faturas`, `POST .../simular-pagamento`, `GET /api/orgs/{org}/faturas` | Faturas do fechamento aprovado e pagamento simulado |
+| `GET/POST /api/conversas`, `POST /api/conversas/{id}/mensagens` | Conversas do cliente com o agente |
+| `POST /api/studio/conversas/{id}/responder` | A operação responde ou encerra |
+| `GET /api/atividades`, `GET /api/trilha/{cadeia}` | Fila de trabalho e rastro do arquivo ao valor |
+| `GET /api/studio/operacoes`, `POST .../solicitar`, `.../aprovar`, `.../rejeitar` | Operações preparadas pelo agente: a operação pede, outra pessoa aprova |
+| `GET /api/studio/agente/metricas`, `/chamadas`, `POST /api/studio/agente/tick` | Uso do agente (ferramentas, tokens, custo, latência) e execução dos prazos |
+
+Sem `ANTHROPIC_API_KEY` o LLM não é chamado e custo e tokens ficam em 0.
+
+Demonstração da Delta: `rh.delta` envia um arquivo de 600 entradas novas com datas antigas; o lote vai para quarentena e a prévia mostra o apurado e a projeção separados; o agente escreve em Conversas; o RH responde que mandou errado; `op.ana` pede a aprovação em Operações; `aprov.bia` aprova; a prévia é recalculada e "Ver o que aconteceu" mostra o rastro. Demonstração da Aurora: `rh.aurora` abre uma conversa perguntando por que a nota de outubro veio com 737 vidas se tem 718.
+
+### Teste no navegador
+
+`portal/e2e/roteiro.mjs` percorre os dois fluxos com screenshots (não rodou no ambiente onde foi escrito, sem navegador). Numa máquina com acesso:
+
+```bash
+cd app/portal && npm run build && cd .. && MEDIPRECO_AMBIENTE=dev uvicorn api.app:app &
+cd portal/e2e && npm i playwright@1 && npx playwright install chromium
+node roteiro.mjs      # screenshots em portal/e2e/screenshots/
+```
 ```
