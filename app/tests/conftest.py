@@ -67,3 +67,11 @@ def base_real():
 @pytest.fixture(scope="session")
 def notas():
     return carregar_notas()
+
+
+@pytest.fixture(scope="session")
+def conciliacao_real(notas, contratos, base_real):
+    """Conciliação completa (com a grade de hipóteses) das notas reais: ~12 s, calculada uma vez por sessão."""
+    from billing.conciliacao import conciliar
+    return conciliar(notas, contratos, base_real)
+

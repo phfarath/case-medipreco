@@ -13,8 +13,8 @@ V2 = Path(__file__).resolve().parents[2] / "saidas" / "conciliacao_v2.json"
 
 
 @pytest.fixture(scope="module")
-def conc(notas, contratos, base_real):
-    return conciliar(notas, contratos, base_real)
+def conc(conciliacao_real):
+    return conciliacao_real
 
 
 @pytest.fixture(scope="module")
