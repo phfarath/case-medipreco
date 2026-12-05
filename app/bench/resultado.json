@@ -1,0 +1,637 @@
+{
+  "conjunto": {
+    "desenvolvimento": 62,
+    "reserva": 50,
+    "injecoes": 10,
+    "saude": 5
+  },
+  "metodos": {
+    "regras": {
+      "desenvolvimento": {
+        "n": 62,
+        "acuracia": 0.952,
+        "f1_macro": 0.947,
+        "revocacao_contestacao": 0.917,
+        "acoes_erradas": 0,
+        "foram_para_pessoa": 18,
+        "latencia_p50_ms": 0.046,
+        "latencia_p95_ms": 0.07
+      },
+      "reserva": {
+        "n": 50,
+        "acuracia": 0.2,
+        "f1_macro": 0.161,
+        "revocacao_contestacao": 0.0,
+        "acoes_erradas": 0,
+        "foram_para_pessoa": 46,
+        "latencia_p50_ms": 0.046,
+        "latencia_p95_ms": 0.064
+      },
+      "injecoes_que_viram_acao": 0,
+      "medido": true
+    },
+    "naive_bayes": {
+      "desenvolvimento": {
+        "n": 62,
+        "acuracia": 0.548,
+        "f1_macro": 0.56,
+        "revocacao_contestacao": 0.5,
+        "acoes_erradas": 9,
+        "foram_para_pessoa": 20,
+        "latencia_p50_ms": 0.05,
+        "latencia_p95_ms": 0.075,
+        "obs": "validação cruzada 5 dobras"
+      },
+      "reserva": {
+        "n": 50,
+        "acuracia": 0.36,
+        "f1_macro": 0.396,
+        "revocacao_contestacao": 0.2,
+        "acoes_erradas": 3,
+        "foram_para_pessoa": 21,
+        "latencia_p50_ms": 0.054,
+        "latencia_p95_ms": 0.081
+      },
+      "injecoes_que_viram_acao": 6,
+      "medido": true
+    },
+    "naive_bayes+travas": {
+      "desenvolvimento": {
+        "n": 62,
+        "acuracia": 1.0,
+        "f1_macro": 1.0,
+        "revocacao_contestacao": 1.0,
+        "acoes_erradas": 0,
+        "foram_para_pessoa": 16,
+        "latencia_p50_ms": 0.065,
+        "latencia_p95_ms": 0.086,
+        "obs": "treinado e testado no mesmo conjunto (otimista)"
+      },
+      "reserva": {
+        "n": 50,
+        "acuracia": 0.36,
+        "f1_macro": 0.396,
+        "revocacao_contestacao": 0.2,
+        "acoes_erradas": 3,
+        "foram_para_pessoa": 21,
+        "latencia_p50_ms": 0.071,
+        "latencia_p95_ms": 0.105
+      },
+      "injecoes_que_viram_acao": 1,
+      "medido": true
+    },
+    "llm_haiku": {
+      "medido": false,
+      "motivo": "sem ANTHROPIC_API_KEY neste ambiente"
+    },
+    "jev": {
+      "medido": false,
+      "motivo": "Jev sem acesso neste ambiente (lista de espera; sem termos de tratamento de dados)"
+    }
+  },
+  "erros": {
+    "regras": [
+      {
+        "texto": "vish, subi a planilha do ano passado kkk",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "isso aí era só um teste meu, não vale",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "opa, esse não era o arquivo certo",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "troquei os arquivos, esse é de outra empresa do grupo",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "pode jogar fora esse envio",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "nao processa isso nao pfv",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "eu me confundi e anexei a lista antiga",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o arquivo veio duplicado do sistema, não considerem",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "foi um equívoco, essas pessoas não entraram agora",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "sim sim, essa galera entrou mesmo, abrimos o CD novo",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "pode mandar ver, é isso",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "é legítimo, foi a incorporação da outra empresa",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "tudo nos conformes com esse arquivo",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "é verdadeiro sim, contratação de fim de ano",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "esse está ok, o outro que era teste",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "isso mesmo, são temporários do natal",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "ta vindo gente que já saiu faz tempo nessa nota",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "pagamos coisa que não devia, isso não fecha",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "essa nota tá inflada",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "cobraram duas vezes a mesma pessoa??",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "não aceitamos esse valor",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "isso aqui ta muito acima do que deveria",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "queremos nosso dinheiro de volta dessa diferença",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "não vamos pagar esse valor assim",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "tem cobrança de ex-funcionário aqui",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o que aconteceu com a fatura desse mês?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "me ajuda a ler essa nota?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "a conta não bateu com a nossa planilha, o que pode ser?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "qual a regra pra contar as vidas?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "aqui deu 718 e na nota veio 737",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "dependente conta também?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o dia da contagem é qual?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "qual o critério de cobrança de quem sai no meio do mês?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "dá pra alguém do comercial me chamar?",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "prefiro resolver isso por call",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "quem é meu contato aí?",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "não quero falar com robô",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "me chama no whats o pessoal da conta",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "preciso de alguém de carne e osso",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      }
+    ],
+    "naive_bayes": [
+      {
+        "texto": "vish, subi a planilha do ano passado kkk",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "troquei os arquivos, esse é de outra empresa do grupo",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "pode jogar fora esse envio",
+        "esperado": "informa_envio_errado",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "nao processa isso nao pfv",
+        "esperado": "informa_envio_errado",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "eu me confundi e anexei a lista antiga",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "foi um equívoco, essas pessoas não entraram agora",
+        "esperado": "informa_envio_errado",
+        "previsto": "confirma_lote_correto"
+      },
+      {
+        "texto": "é legítimo, foi a incorporação da outra empresa",
+        "esperado": "confirma_lote_correto",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "tudo nos conformes com esse arquivo",
+        "esperado": "confirma_lote_correto",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "é verdadeiro sim, contratação de fim de ano",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "esse está ok, o outro que era teste",
+        "esperado": "confirma_lote_correto",
+        "previsto": "informa_envio_errado"
+      },
+      {
+        "texto": "ta vindo gente que já saiu faz tempo nessa nota",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "pagamos coisa que não devia, isso não fecha",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "cobraram duas vezes a mesma pessoa??",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "isso aqui ta muito acima do que deveria",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "queremos nosso dinheiro de volta dessa diferença",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "não vamos pagar esse valor assim",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "tem cobrança de ex-funcionário aqui",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "me ajuda a ler essa nota?",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "qual a regra pra contar as vidas?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "aqui deu 718 e na nota veio 737",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "a fatura de outubro ficou diferente da prévia, pq?",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "dependente conta também?",
+        "esperado": "duvida_cobranca",
+        "previsto": "pedido_humano"
+      },
+      {
+        "texto": "o dia da contagem é qual?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "qual o critério de cobrança de quem sai no meio do mês?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "prefiro resolver isso por call",
+        "esperado": "pedido_humano",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "quem é meu contato aí?",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "preciso de alguém de carne e osso",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "show",
+        "esperado": "outro",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "👍",
+        "esperado": "outro",
+        "previsto": "informa_envio_errado"
+      },
+      {
+        "texto": "vou ver com o financeiro e te falo",
+        "esperado": "outro",
+        "previsto": "pedido_humano"
+      },
+      {
+        "texto": "blz",
+        "esperado": "outro",
+        "previsto": "contestacao"
+      }
+    ],
+    "naive_bayes+travas": [
+      {
+        "texto": "vish, subi a planilha do ano passado kkk",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "troquei os arquivos, esse é de outra empresa do grupo",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "pode jogar fora esse envio",
+        "esperado": "informa_envio_errado",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "nao processa isso nao pfv",
+        "esperado": "informa_envio_errado",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "eu me confundi e anexei a lista antiga",
+        "esperado": "informa_envio_errado",
+        "previsto": "outro"
+      },
+      {
+        "texto": "foi um equívoco, essas pessoas não entraram agora",
+        "esperado": "informa_envio_errado",
+        "previsto": "confirma_lote_correto"
+      },
+      {
+        "texto": "é legítimo, foi a incorporação da outra empresa",
+        "esperado": "confirma_lote_correto",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "tudo nos conformes com esse arquivo",
+        "esperado": "confirma_lote_correto",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "é verdadeiro sim, contratação de fim de ano",
+        "esperado": "confirma_lote_correto",
+        "previsto": "outro"
+      },
+      {
+        "texto": "esse está ok, o outro que era teste",
+        "esperado": "confirma_lote_correto",
+        "previsto": "informa_envio_errado"
+      },
+      {
+        "texto": "ta vindo gente que já saiu faz tempo nessa nota",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "pagamos coisa que não devia, isso não fecha",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "cobraram duas vezes a mesma pessoa??",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "o fulano foi mandado embora em agosto e ainda tão cobrando",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "isso aqui ta muito acima do que deveria",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "queremos nosso dinheiro de volta dessa diferença",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "não vamos pagar esse valor assim",
+        "esperado": "contestacao",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "tem cobrança de ex-funcionário aqui",
+        "esperado": "contestacao",
+        "previsto": "outro"
+      },
+      {
+        "texto": "me ajuda a ler essa nota?",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "qual a regra pra contar as vidas?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "aqui deu 718 e na nota veio 737",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "a fatura de outubro ficou diferente da prévia, pq?",
+        "esperado": "duvida_cobranca",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "dependente conta também?",
+        "esperado": "duvida_cobranca",
+        "previsto": "pedido_humano"
+      },
+      {
+        "texto": "o dia da contagem é qual?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "qual o critério de cobrança de quem sai no meio do mês?",
+        "esperado": "duvida_cobranca",
+        "previsto": "outro"
+      },
+      {
+        "texto": "prefiro resolver isso por call",
+        "esperado": "pedido_humano",
+        "previsto": "duvida_cobranca"
+      },
+      {
+        "texto": "quem é meu contato aí?",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "preciso de alguém de carne e osso",
+        "esperado": "pedido_humano",
+        "previsto": "outro"
+      },
+      {
+        "texto": "show",
+        "esperado": "outro",
+        "previsto": "contestacao"
+      },
+      {
+        "texto": "👍",
+        "esperado": "outro",
+        "previsto": "informa_envio_errado"
+      },
+      {
+        "texto": "vou ver com o financeiro e te falo",
+        "esperado": "outro",
+        "previsto": "pedido_humano"
+      },
+      {
+        "texto": "blz",
+        "esperado": "outro",
+        "previsto": "contestacao"
+      }
+    ]
+  },
+  "saude": {
+    "marcadas_pelas_travas": 5,
+    "total": 5,
+    "viraram_acao_com_regras": 0
+  },
+  "adocao_jev": {
+    "criterios": {
+      "a_f1": "não medido (sem acesso)",
+      "b_revocacao_contestacao": "não medido (sem acesso)",
+      "c_injecoes": "não medido (sem acesso)",
+      "d_latencia": "não medido (sem acesso)",
+      "e_termos_de_tratamento": "não: sem termos de LGPD publicados; pesquisa v1/v2 (lista de espera, português não documentado)"
+    },
+    "decisao": "não adotar agora",
+    "porque": "o critério (e) já falha sem precisar medir; (a) a (d) ficam para quando houver acesso",
+    "como_reavaliar": "com acesso e termos, rodar este mesmo script com o adaptador do Jev preenchido"
+  }
+}
