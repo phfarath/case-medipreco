@@ -1001,3 +1001,123 @@ A IA validou os pontos, escreveu o código, os testes, o benchmark e este regist
 ## Próxima etapa
 
 Rodar o roteiro de navegador numa máquina com Playwright e revisar as screenshots; medir LLM e Jev quando houver chave e acesso; D5 (documentação final e demonstração).
+
+---
+
+# Etapa D4.1 e D5 (05/12/2026): CI no navegador, revisão do D4 e entrega
+
+## Prompt 10 do PH (05/12/2026 19:12 BRT, na íntegra)
+
+> Bom, dei uma olhada no D4 pelo github e acho que estamos bem encaminhados, mas precisamos validar algumas coisas antes de partir pra entrega final
+>
+> Sobre o teste no browser, pensei de usar o proprio GitHub Actions pra resolver isso, assim nao dependemos do ambiente local nem de conseguir baixar o navegador aqui
+>
+> Crie um workflow de CI que faça:
+>
+> - Instalação das dependencias do python e node
+> - Execute todos os 845 testes
+> - Rode os scripts de validação financeira do D1 e D2 pra garantir que nao tivemos regressões
+> - Build do Next
+> - Inicialização do FastAPI com uma base limpa e isolada pra teste
+> - Instalação do chromium via Playwright
+> - Execute aquele roteiro E2E que vc fez em app/portal/e2e/roteiro.mjs
+> - Salve os screenshots, logs e resultados dos testes como artifacts no GitHub Actions (inclusive quando algum teste falhar)
+>
+> Quero conseguir ver os screenshots pelo github depois e ter uma evidencia de que os fluxos realmente funcionam no browser
+>
+> Configure pra rodar nos pushes e PRs e tbm manualmente, nao precisa de nada muito complexo. Nao utilize dados ou credenciais de produção
+>
+> Sobre o D4, algumas coisas que queria que vc revisasse:
+>
+> 1. Sobre o benchmark, pelo que entendi nao conseguimos testar efetivamente nem o Jev nem o LLM. Precisamos deixar isso bem explicito na documentação, nao podemos afirmar que um modelo é melhor que outro sem ter testado. Sobre as regras e o Naive Bayes, queria entender melhor a cobertura, precisão das classificações aceitas, handoffs e ações incorretas. Uma coisa é errar, outra é nao ter confiança e encaminhar pra um humano
+>
+> 2. Sobre o verificador, gostei da ideia dos marcadores de fatos, mas mesmo utilizando os numeros corretos o LLM poderia explicar eles de maneira errada, nao? Veja como podemos garantir o contexto semantico tbm, principalmente unidade, competencia, organização e relação entre os valores
+>
+> 3. Sobre a proatividade, vi que temos um endpoint tick, mas o que efetivamente aciona ele? Precisamos de algum scheduler simples que funcione sem depender do usuario chamar o endpoint. Nao precisa de celery, redis etc, podemos fazer algo bem mais simples pro MVP, mas com idempotencia e sem duplicar as notificações
+>
+> 4. Queria entender tbm quais interações do agente estão usando IA de fato e quais estão utilizando templates e workflows em código. Precisamos deixar essa distinção clara na apresentação e na auditoria
+>
+> 5. Garanta que a jornada da Delta e da Aurora funcione mesmo sem uma chave de API, mas deixe a opção de configurar um LLM real pra gente testar a qualidade das respostas depois
+>
+> Nao queria adicionar mais funcionalidades agora, acho que ja temos bastante coisa pro case. Quero focar na qualidade do que construimos, segurança, UX e validar tudo de ponta a ponta
+>
+> Faça o workflow, acompanhe a execução pelo github e corrija os problemas que encontrar nos testes. Nao considere o teste do frontend concluido só pq compilou ou retornou 200
+>
+> Se estiver tudo funcionando podemos partir pro D5, que seria basicamente:
+>
+> - Revisão final da solução
+> - Acabamento da UX
+> - Documentação de como rodar o projeto (quanto mais simples melhor)
+> - Documentação das decisões e tradeoffs
+> - Limitações do MVP e roadmap pra prod
+> - Documentação de todo nosso processo usando IA
+> - Apresentação e roteiro da demo pros 4 stakeholders
+> - Revisão de segurança e de secrets no repo
+>
+> Mantenha os commits atomicos como combinamos, documente esse prompt tbm e nao invente resultados de testes ou benchmarks que nao conseguimos executar
+>
+> Acho que estamos perto de finalizar, vamos priorizar a qualidade agora
+
+## CI no GitHub Actions
+
+`.github/workflows/ci.yml` roda em push, pull request e `workflow_dispatch`, com `permissions: contents: read`, sem nenhum segredo. Passos: dependências Python (`app/requirements.txt`, versões fixas) e Node; pytest; `rodar_d1.py` e `rodar_d2.py` seguidos de `git diff --exit-code` nas saídas versionadas (regressão financeira); benchmark; `tsc` e build do portal; API em `127.0.0.1` com `MEDIPRECO_DADOS` numa pasta temporária, `MEDIPRECO_AMBIENTE=dev` e o agendador a cada 5 s; Chromium pelo Playwright; o roteiro E2E; e o artefato `evidencias-ci` (capturas, `resultado.json`, logs, saídas) com `if: always()`, guardado por 30 dias.
+
+O roteiro não confere só se a página carregou: cada um dos 13 passos espera um texto específico na tela (por exemplo "ficou em análise", "19 vidas", "nota:NF-01306", "intenção por regras (código, sem IA)", "Agendador ligado" e "Execuções: N"), falha com erro no console do navegador e, no passo 7, exige que "Projeção com arquivos em análise" **suma** da tela do RH depois da anulação.
+
+**Execuções (FATOS, lidas pela API do GitHub):**
+
+| Execução | Commit | Resultado | O que mostrou no log |
+|---|---|---|---|
+| [47575861149](https://github.com/phfarath/case-medipreco/actions/runs/47575861149) | `79927cb` (workflow) | sucesso | 845 testes, 12 passos E2E ok, 15 capturas |
+| [47576328063](https://github.com/phfarath/case-medipreco/actions/runs/47576328063) | `5ea4071` (benchmark) | sucesso | |
+| [47577437271](https://github.com/phfarath/case-medipreco/actions/runs/47577437271) | `af3e5d4` (agendador no roteiro) | sucesso | 880 testes, 13 passos ok, 16 capturas |
+| [47577931869](https://github.com/phfarath/case-medipreco/actions/runs/47577931869) | `31872c1` (selos de IA no roteiro) | sucesso | 884 testes, 13 passos ok, 16 capturas |
+
+Nenhuma execução falhou, então não houve falha de CI para corrigir; o que mudou no roteiro foi para ele conferir mais (projeção que some, agendador, selos de IA). **Limite honesto:** o contêiner onde a IA trabalha não consegue baixar artefatos do GitHub (o host de armazenamento dos artefatos é bloqueado pelo proxy, erro 403). A IA leu os logs dos jobs, que listam cada passo "ok" e o número de capturas, mas **não viu as capturas**. A revisão visual delas fica com o PH, pelo artefato `evidencias-ci` de cada execução.
+
+## Os cinco pontos da revisão do D4
+
+| # | Procede? | O que havia | O que foi feito | Teste |
+|---|---|---|---|---|
+| 1 | Sim | A métrica contava toda previsão: "Naive Bayes 0,36 de acurácia, 3 ações erradas, 6 injeções viraram ação" misturava erro com encaminhamento | O benchmark passou a usar a mesma decisão do agente (encaminha se houver injeção, confiança abaixo de 0,6 ou intenção outro/pedido humano; senão aceita e age) e reporta cobertura, precisão das aceitas, aceitas erradas, ações erradas, encaminhadas por dúvida e encaminhadas como devia. LLM e Jev aparecem como "não medidos" em todas as tabelas, com o motivo | `test_bench.py` |
+| 2 | Sim | O verificador garantia que os números vinham de ferramenta, mas o texto podia trocar o que eles significam | Cada conceito tem uma unidade só; o verificador recusa unidade escrita ao lado do marcador, rótulo errado perto do número ("cobradas" no lugar de "informadas"), "de A para B" e "A em vez de B" com pares que não existem, saída "antes" dita como "depois", mais de uma competência, nome de outra empresa, e "diferença" que não é a relação declarada pelo código (que também é conferida na aritmética). O template continua o padrão; se o LLM errar, vale o template | `test_verificador_semantico.py` (25 testes, 14 deles frases erradas com os números certos) |
+| 3 | Sim | Nada chamava o tick além do botão | `api/agendador.py`: tarefa asyncio no ciclo de vida da API (`MEDIPRECO_AGENDADOR_SEGUNDOS`, padrão 60) e `python -m api.agendador --uma-vez` para cron. Chave única por efeito em `workflow_execucao` e arrendamento de 5 min numa linha do SQLite. Achado no caminho: o lembrete do W2 não tinha chave própria e dois ticks simultâneos podiam mandar dois lembretes; corrigido | `test_agendador.py` (8 testes, inclusive corrida e segundo processo) |
+| 4 | Sim | A auditoria não dizia o que era IA | Tabela "Onde há IA e onde é código" no Studio e, em cada mensagem, a origem da intenção (regras, Jev ou IA) e do texto (template ou tom reescrito por IA, conferido). O roteiro E2E confere os selos | `test_agente.py`, roteiro passo 9 e 10 |
+| 5 | Sim | Funcionava sem chave, mas o LLM real não tinha caminho de instalação | `requirements-llm.txt` (SDK `anthropic` 1.17.0); Haiku 5.5 com raciocínio desligado; recusa ou corte por limite de tokens cai no template; custo calculado do uso real. Sem chave, Delta e Aurora rodam iguais (é o que o CI faz) | `test_llm_opcional.py` (SDK simulado, sem rede) |
+
+**Benchmark na reserva com a métrica nova (FATOS, `app/bench/resultado.md`):** regras aceitaram 4 de 50 (precisão 1,00, 0 ações erradas, 34 encaminhadas por dúvida); Naive Bayes aceitou 16 de 50 (precisão 0,62, 6 aceitas erradas, 1 ação errada, 5 injeções aceitas); Naive Bayes com travas igual, mas 0 injeções aceitas. A diferença para a tabela do D4 é de definição, não de modelo: antes contavam previsões que o agente teria encaminhado para pessoa.
+
+## D5: revisão final e documentação
+
+| Entrega | Onde |
+|---|---|
+| Como rodar (cinco comandos, variáveis, CI) | `README.md`, `app/README.md` |
+| Decisões e tradeoffs, com as hipóteses em aberto | `docs/decisoes-e-tradeoffs.md` |
+| Limitações do MVP e roadmap para produção | `docs/limitacoes-e-roadmap.md` |
+| Processo com IA e IA na solução | `docs/processo-com-ia.md` |
+| Proposta para financeiro, RH, comercial e CS | `docs/apresentacao.md` |
+| Roteiro da demo (15 min) | `docs/roteiro-demo.md` |
+| Revisão de segurança e segredos | `docs/seguranca.md` |
+
+Revisão de segurança (FATOS): nenhum segredo nos arquivos nem no histórico do git; `pip-audit` sem vulnerabilidade conhecida; `npm audit` do portal com 3 alertas, `sharp` atualizado no lockfile dentro da faixa do Next (restam 2 do PostCSS embutido no Next 15, só de build; a correção exige Next 16). Acabamento de UX, sem funcionalidade nova: descrição da página sem nome de etapa e situação das contestações com o mesmo selo das outras tabelas.
+
+## Fatos, hipóteses e decisões novos
+
+**FATOS**
+- 884 testes passam localmente e no CI; o roteiro E2E passa os 13 passos no Chromium do GitHub Actions.
+- Nenhuma chamada a LLM foi feita (sem chave); o Jev continua sem acesso.
+- As capturas do CI existem (16 por execução, segundo o log), mas não foram vistas pela IA.
+
+**HIPÓTESES**
+- O verificador semântico cobre os erros que conseguimos imaginar com os números certos; não cobre o sentido da frase inteira (negação invertida, por exemplo).
+- O conjunto do benchmark é sintético e tem o mesmo autor das regras.
+
+**DECISÕES**
+- D5-1: o template continua o padrão; o LLM é opcional e só reescreve o tom quando o verificador aceita.
+- D5-2: agendador dentro da API e por CLI, com idempotência por chave; sem fila nem Redis no MVP.
+- D5-3: nenhuma afirmação de qualidade sobre LLM ou Jev até haver medição.
+- D5-4: o CI é a evidência de navegador; a revisão visual das capturas é humana.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA validou os cinco pontos, escreveu o workflow, o código, os testes, os documentos e este registro, e acompanhou as execuções pela API do GitHub. Os números dos documentos saem do motor, dos scripts e do benchmark, e cada um aponta para a fonte. O que a IA não conseguiu verificar (as capturas, o LLM, o Jev) está dito como não verificado.
