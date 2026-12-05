@@ -26,7 +26,7 @@ from typing import Any, Callable
 from billing.core.contratos import ContratoVersao
 from billing.fechamento.janela import janela
 from billing.operacao.classificador import Classificacao, ClassificadorJev, Classificador, sinais_de_risco
-from billing.operacao.fatos import Fato, montar, verificar
+from billing.operacao.fatos import Fato, Relacao, montar, verificar
 from billing.operacao.llm import MODELO_PEQUENO, ClienteLLM
 from billing.operacao.registro import RegistroOperacional
 
@@ -50,6 +50,7 @@ class Saida:
     """Resultado de uma ferramenta: dados agregados para a tela + fatos para o texto."""
     dados: dict
     fatos: dict[str, Fato]
+    relacoes: tuple[Relacao, ...] = ()           # aritmética entre fatos, declarada aqui e conferida no verificador
 
 
 # =====================================================================================================================
@@ -214,7 +215,15 @@ class Ferramentas:
             fatos["cliente"] = f("cliente", "contagem_informada_cliente", contagem_cliente, "vidas", "mensagem do RH")
             fatos["dif_vidas"] = f("dif_vidas", "diferenca_vidas", cobradas - contagem_cliente, "vidas", "aritmética")
             dados["diferenca_explicada"] = (cobradas - contagem_cliente == s_antes + s_dia + s_depois - e_tardias)
-        return Saida(dados, fatos)
+        fatos["entradas_tardias"] = f("entradas_tardias", "entradas", e_tardias, "vidas", "base:eventos")
+        relacoes = [Relacao("valor cobrado menos valor pela regra de hoje", "dif_valor",
+                            (("valor_cobrado", 1), ("valor_hoje", -1)))]
+        if contagem_cliente is not None:
+            relacoes.append(Relacao("cobradas menos contagem do cliente", "dif_vidas", (("cobradas", 1), ("cliente", -1))))
+            if dados["diferenca_explicada"]:
+                relacoes.append(Relacao("diferença decomposta em saídas tardias", "dif_vidas",
+                                        (("antes", 1), ("no_dia", 1), ("depois", 1), ("entradas_tardias", -1))))
+        return Saida(dados, fatos, tuple(relacoes))
 
     # ---------------------------------------------------------------- pendências (contagem por tipo)
     def pendencias(self, org: str) -> Saida:
@@ -306,7 +315,10 @@ SISTEMA_REDATOR = (
     "Você reescreve, em português do Brasil e em tom cordial e direto, uma mensagem da Medipreço para o RH de uma "
     "empresa cliente. Regras: use somente os marcadores {f:id} já presentes para qualquer número, data, valor, "
     "mês, nota ou lote; não escreva algarismos nem nomes de meses fora deles; não prometa estorno, desconto, "
-    "anulação, correção ou aprovação; não cite pessoas. Responda só com o texto reescrito.")
+    "anulação, correção ou aprovação; não cite pessoas nem outras empresas. A unidade já vem dentro do marcador: "
+    "não escreva vidas, reais, R$ ou % junto dele. Mantenha cada marcador descrito com o mesmo sentido do rascunho "
+    "(quem contou, se é cobrado, confirmado, projeção ou contagem pela regra de hoje; saída antes, no dia ou depois "
+    "do corte) e não ligue números por diferença além do que o rascunho já liga. Responda só com o texto reescrito.")
 
 
 # =====================================================================================================================
@@ -337,9 +349,12 @@ class Agente:
         return s
 
     def _redigir(self, org: str, txt_tpl: str, obrig: set[str], fatos: dict[str, Fato], conversa_id: str | None,
-                 workflow: str, personalizar: bool = False) -> tuple[str, dict]:
+                 workflow: str, personalizar: bool = False, relacoes: tuple[Relacao, ...] = ()) -> tuple[str, dict]:
         """Template sempre; LLM só se pedido e disponível. Verificação nos dois (o template também é conferido)."""
         agora = self.e.agora()
+        outras = {o.nome for oid, o in self.e.orgs.items() if oid != org}
+        conferir = lambda t: verificar(t, fatos, org, obrigatorios=obrig, relacoes=relacoes,  # noqa: E731
+                                       outras_orgs=outras)
         texto, metodo = txt_tpl, "template"
         if personalizar and self.llm is not None:
             fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
@@ -352,7 +367,7 @@ class Agente:
                                resultado={"real": resp.real}, tokens_entrada=resp.tokens_entrada,
                                tokens_saida=resp.tokens_saida, custo_usd=str(resp.custo_usd))
                 t1 = time.perf_counter()
-                v = verificar(resp.texto, fatos, org, obrigatorios=obrig)
+                v = conferir(resp.texto)
                 self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
                                conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados})
                 if v.ok:
@@ -362,7 +377,7 @@ class Agente:
                                conversa_id, workflow, MODELO_PEQUENO, erro=type(ex).__name__)
         if metodo == "template":
             t1 = time.perf_counter()
-            v = verificar(texto, fatos, org, obrigatorios=obrig)
+            v = conferir(texto)
             self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
                            conversa_id, workflow, resultado={"motivos": v.motivos, "template": True})
             if not v.ok:                                           # template quebrado é bug: não manda texto errado
@@ -571,7 +586,7 @@ class Agente:
                 self.r.status_conversa(cid, "aberta", self.e.agora())
             return
         txt, obrig = tpl_explicacao(s.dados, s.fatos)
-        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True)
+        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True, relacoes=s.relacoes)
         acoes = []
         if s.dados["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
             acoes.append({"tipo": "abrir_contestacao", "ref": s.dados["ref_nota"],
