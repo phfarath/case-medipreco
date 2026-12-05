@@ -61,12 +61,18 @@ class Calculo(BaseModel):
     @computed_field
     @property
     def ref(self) -> str:
-        """Referência estável do cálculo: muda se mudar qualquer entrada ou resultado."""
-        return f"calculo:{self.hash_resultado[:16]}"
+        """Referência estável do cálculo: muda se mudar entrada, resultado ou memória (revisão do PH, ponto 6).
+        O hash_resultado sozinho não basta: o mesmo cálculo com e sem a lista de vidas, ou o mesmo valor por
+        caminhos diferentes, teriam a mesma referência e um sobrescreveria o outro no rastreador."""
+        return f"calculo:{self.identidade}"
+
+    @property
+    def identidade(self) -> str:
+        return hashlib.sha256(f"{self.hash_resultado}|{self.hash_memoria}".encode()).hexdigest()[:32]
 
     def ref_linha(self, linha: "Linha | str") -> str:
         lid = linha if isinstance(linha, str) else linha.id
-        return f"linha:{self.hash_resultado[:16]}/{lid}"
+        return f"linha:{self.identidade}/{lid}"
 
     @computed_field
     @property
