@@ -1,0 +1,456 @@
+"""API do D3 (FastAPI). Rodar: `uvicorn api.app:app --reload` dentro de app/.
+
+Regras que valem para todas as rotas (revisão do D2, pontos 1 a 3):
+- Quem é a pessoa vem só do token (Authorization: Bearer). Nenhum corpo aceita proposto_por, aprovado_por
+  ou campo desconhecido: os modelos têm extra="forbid", então um campo a mais dá 422.
+- Nenhuma rota recebe valor em dinheiro. Fechamento e ajuste são propostos por identificadores
+  (contrato e competência, nota e componente, fechamento) e o valor sai do Billing Core.
+- Toda leitura confere a organização. Objeto de outra organização responde 404, igual a objeto inexistente,
+  para não confirmar que ele existe.
+- Toda escrita leva o cabeçalho Idempotency-Key. Repetir a chave com o mesmo corpo devolve a mesma resposta;
+  com outro corpo, 409.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from billing import config
+from billing.acesso import org_id_do_contrato
+from billing.ajustes import ConflitoIdempotencia
+from billing.fechamento import CompetenciaFechada, FechamentoImutavel
+from billing.rastreio import RefDesconhecida
+from billing.saida_agente import VazamentoNaSaida
+
+from .auth import TokenInvalido, Usuario, conferir, emitir
+from .ingestao import PlanilhaInvalida
+from .servicos import Estado
+
+PORTAL = Path(__file__).resolve().parents[1] / "portal" / "out"
+SO_INTERNOS = {"proposto_por", "aprovado_por", "rejeitado_por", "solicitado_por", "decisao", "resolvida_por",
+               "recebido_por", "criada_por"}
+
+
+class Corpo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Login(Corpo):
+    usuario: str
+
+
+class Correcao(Corpo):
+    pessoa_id: str = ""
+    tipo_pessoa: str = ""
+    titular_id: str = ""
+    cnpj: str = ""
+    tipo_evento: str = ""
+    plano: str = ""
+    data_informada: str = ""
+
+
+class Contestacao(Corpo):
+    ref: str = Field(min_length=3, max_length=300)
+    motivo: str = Field(min_length=3, max_length=2000)
+
+
+class PropostaFechamento(Corpo):
+    contrato_id: str
+    competencia: str = Field(pattern=r"^\d{4}-\d{2}$")
+    hipoteses: dict[str, Any] | None = None       # só alternativas documentadas no contrato (conferido abaixo)
+    motivo: str | None = Field(default=None, max_length=500)
+
+
+class Aprovacao(Corpo):
+    hipoteses_assinadas: dict[str, Any]
+
+
+class AjusteDaConciliacao(Corpo):
+    nota_id: str
+    chave: str
+    componente: str
+
+
+class AjusteRetroativo(Corpo):
+    fechamento_id: str
+
+
+class Rejeicao(Corpo):
+    motivo: str = Field(min_length=3, max_length=1000)
+
+
+class Aplicacao(Corpo):
+    nota_id: str
+    competencia_destino: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
+
+
+def _sem_internos(x: Any) -> Any:
+    if isinstance(x, dict):
+        return {k: _sem_internos(v) for k, v in x.items() if k not in SO_INTERNOS}
+    if isinstance(x, list):
+        return [_sem_internos(v) for v in x]
+    return x
+
+
+def _json(x: Any) -> Any:
+    return json.loads(json.dumps(x, default=str, ensure_ascii=False))
+
+
+def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
+    est = estado or Estado(**kw)
+    app = FastAPI(title="Medipreço — faturamento contínuo (D3)", version="0.3.0")
+    app.state.estado = est
+
+    # ---------------- erros ----------------
+    def _handler(status: int):
+        async def h(_req, exc):
+            msg = str(exc) if status != 404 else "não encontrado"
+            return JSONResponse({"detail": msg}, status_code=status)
+        return h
+
+    app.add_exception_handler(RefDesconhecida, _handler(404))     # inclui AcessoNegado: mesma resposta
+    app.add_exception_handler(LookupError, _handler(404))
+    app.add_exception_handler(PermissionError, _handler(403))
+    app.add_exception_handler(PlanilhaInvalida, _handler(422))
+    app.add_exception_handler(ValueError, _handler(422))
+    app.add_exception_handler(CompetenciaFechada, _handler(409))
+    app.add_exception_handler(FechamentoImutavel, _handler(409))
+    app.add_exception_handler(ConflitoIdempotencia, _handler(409))
+    app.add_exception_handler(sqlite3.IntegrityError, _handler(409))
+    app.add_exception_handler(VazamentoNaSaida, _handler(500))
+
+    # ---------------- identidade ----------------
+    def usuario(authorization: str = Header(default="")) -> tuple[Usuario, str]:
+        if not authorization.startswith("Bearer "):
+            raise HTTPException(401, "faça login")
+        try:
+            dados = conferir(authorization.removeprefix("Bearer "), est.agora_real())
+        except TokenInvalido as e:
+            raise HTTPException(401, str(e)) from None
+        u = est.usuarios.get(dados["sub"])
+        if u is None:
+            raise HTTPException(401, "usuário desconhecido")
+        return u, dados["sid"]
+
+    def exige(*papeis: str):
+        def dep(us=Depends(usuario)):
+            if not set(papeis) & us[0].papeis:
+                raise HTTPException(403, f"precisa do papel: {' ou '.join(papeis)}")
+            return us
+        return dep
+
+    def org_visivel(u: Usuario, org_id: str) -> str:
+        if org_id not in est.orgs or org_id not in u.atende:
+            raise HTTPException(404, "não encontrado")
+        return org_id
+
+    def interno(us=Depends(usuario)):
+        if not us[0].interno:
+            raise HTTPException(404, "não encontrado")
+        return us
+
+    async def idempotente(request: Request, u: Usuario, chave: str | None, faz, h: str | None = None) -> JSONResponse:
+        if not chave or len(chave) > 200:
+            raise HTTPException(400, "escrita sem cabeçalho Idempotency-Key")
+        if h is None:                      # multipart já foi lido pelo FastAPI: quem chama passa o hash
+            h = hashlib.sha256(await request.body()).hexdigest()
+        rota = request.url.path
+        antes = est.loja.ja_respondido(u.usuario_id, rota, chave, h)
+        if antes is not None:
+            return JSONResponse(antes[1], status_code=antes[0], headers={"Idempotent-Replay": "true"})
+        status, resp = faz()
+        resp = _json(resp)
+        if status < 500:
+            est.loja.guardar_resposta(u.usuario_id, rota, chave, h, status, resp, est.agora_real().isoformat())
+        return JSONResponse(resp, status_code=status)
+
+    # ---------------- sessão ----------------
+    if config.ambiente() != "producao":
+        @app.post("/api/sessao")
+        def login(corpo: Login):
+            """DECISÃO D3-1: em dev e teste o login é só pelo usuário de demonstração. Em produção esta rota não
+            existe (SSO do cliente é hipótese em aberto)."""
+            u = est.usuarios.get(corpo.usuario)
+            if u is None:
+                raise HTTPException(401, "usuário desconhecido")
+            return {"token": emitir(u.usuario_id, est.agora_real()), "usuario": _quem(u)}
+
+        @app.get("/api/usuarios-demo")
+        def usuarios_demo():
+            return [_quem(u) for u in est.usuarios.values()]
+
+    def _quem(u: Usuario) -> dict:
+        return {"usuario_id": u.usuario_id, "nome": u.nome, "org_id": u.org_id, "papeis": sorted(u.papeis),
+                "interno": u.interno,
+                "orgs": [{"org_id": o, "nome": est.orgs[o].nome,
+                          "contratos": [c.contrato_id for c in est.contratos_da_org(o)]} for o in sorted(u.atende)]}
+
+    @app.get("/api/eu")
+    def eu(us=Depends(usuario)):
+        return {**_quem(us[0]), "hoje": est.agora().isoformat()}
+
+    # ---------------- workspace do cliente ----------------
+    @app.get("/api/orgs/{org_id}/previa")
+    def previa(org_id: str, competencia: str | None = None, us=Depends(usuario)):
+        return _json(est.previa(us[0], org_visivel(us[0], org_id), competencia))
+
+    @app.get("/api/orgs/{org_id}/lotes")
+    def lotes(org_id: str, us=Depends(usuario)):
+        org_visivel(us[0], org_id)
+        rs = est.loja.todos("SELECT id, arquivo_nome, recebido_em, status, linhas_total, aceitas, rejeitadas, corrigidas,"
+                            " placar_suspeita FROM lote WHERE org_id=? ORDER BY recebido_em DESC, id DESC", org_id)
+        return [dict(r) for r in rs]
+
+    @app.post("/api/orgs/{org_id}/lotes", status_code=201)
+    async def enviar_lote(org_id: str, request: Request, arquivo: UploadFile = File(...),
+                          idempotency_key: str | None = Header(default=None), us=Depends(exige("rh"))):
+        u = us[0]
+        if u.org_id != org_visivel(u, org_id):
+            raise HTTPException(404, "não encontrado")
+        conteudo = await arquivo.read()
+        if len(conteudo) > 5_000_000:
+            raise HTTPException(413, "arquivo maior que 5 MB")
+        nome = arquivo.filename or "arquivo.csv"
+        return await idempotente(request, u, idempotency_key, lambda: (201, est.receber_lote(u, nome, conteudo)),
+                                 h=hashlib.sha256(nome.encode() + b"\0" + conteudo).hexdigest())
+
+    @app.get("/api/lotes/{lote_id}")
+    def lote(lote_id: str, us=Depends(usuario)):
+        r = est.loja.um("SELECT org_id FROM lote WHERE id=?", lote_id)
+        if r is None:
+            raise HTTPException(404, "não encontrado")
+        org_visivel(us[0], r["org_id"])
+        out = est.resumo_lote(lote_id)
+        return out if us[0].interno else _sem_internos(out)
+
+    @app.get("/api/pendencias")
+    def pendencias(status: Literal["aberta", "resolvida"] = "aberta", us=Depends(usuario)):
+        out = est.pendencias(us[0], status)
+        return out if us[0].interno else _sem_internos(out)
+
+    @app.post("/api/pendencias/{pid}/corrigir")
+    async def corrigir(pid: str, corpo: Correcao, request: Request,
+                       idempotency_key: str | None = Header(default=None), us=Depends(exige("rh"))):
+        def faz():
+            r = est.corrigir(us[0], pid, corpo.model_dump())
+            return (200 if r["ok"] else 422), (r if us[0].interno else _sem_internos(r))
+        return await idempotente(request, us[0], idempotency_key, faz)
+
+    @app.get("/api/orgs/{org_id}/divergencias")
+    def divergencias(org_id: str, us=Depends(usuario)):
+        return est.divergencias(org_visivel(us[0], org_id))
+
+    @app.get("/api/orgs/{org_id}/notas")
+    def notas(org_id: str, us=Depends(usuario)):
+        out = est.notas_da_org(org_visivel(us[0], org_id))
+        if not us[0].interno:      # proposta ainda não decidida é assunto interno
+            for n in out:
+                for k in ("ajustes_aplicados", "ajustes_da_competencia"):
+                    n[k] = [a for a in n[k] if a["status"] in ("aprovado", "aplicado")]
+        return {"notas": out, "pagamentos": None,
+                "pagamentos_observacao": "FATO: o kit do case não traz pagamentos; a tela mostra só notas e ajustes"}
+
+    @app.get("/api/orgs/{org_id}/contestacoes")
+    def contestacoes(org_id: str, us=Depends(usuario)):
+        org_visivel(us[0], org_id)
+        rs = est.loja.todos("SELECT c.*, p.status AS situacao FROM contestacao c JOIN pendencia p ON p.id = c.pendencia_id"
+                            " WHERE c.org_id=? ORDER BY c.criada_em DESC, c.id DESC", org_id)
+        out = [dict(r) for r in rs]
+        return out if us[0].interno else _sem_internos(out)
+
+    @app.post("/api/contestacoes", status_code=201)
+    async def contestar(corpo: Contestacao, request: Request, idempotency_key: str | None = Header(default=None),
+                        us=Depends(exige("rh", "financeiro"))):
+        u = us[0]
+
+        def faz():
+            v = est.visao(u, us[1])
+            v.resolver(corpo.ref)                     # 404 se não existe ou não é da organização
+            ref = v._de_opaca(corpo.ref) if corpo.ref.startswith("opaca:") else corpo.ref
+            org = u.org_id
+            if org not in est.rastreador().org_de(ref):
+                raise LookupError(corpo.ref)
+            agora = est.agora().isoformat()
+            with est.loja.transacao() as con:
+                pid = est.loja.proximo("pendencia", "PEN", con)
+                cid = est.loja.proximo("contestacao", "CTS", con)
+                con.execute("INSERT INTO pendencia VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (pid, org, "operacao", "contestacao", ref, f"Contestação de {est.orgs[org].nome}",
+                             corpo.motivo, json.dumps({"contestacao": cid}), "aberta", agora, None, None))
+                con.execute("INSERT INTO contestacao VALUES (?,?,?,?,?,?,?)",
+                            (cid, org, ref, corpo.motivo, u.usuario_id, agora, pid))
+            return 201, {"id": cid, "pendencia": pid, "ref": ref, "situacao": "aberta"}
+        return await idempotente(request, u, idempotency_key, faz)
+
+    # ---------------- memória de cálculo ----------------
+    @app.get("/api/ref/{ref:path}")
+    def resolver(ref: str, limite: int = 50, deslocamento: int = 0, us=Depends(usuario)):
+        out = _json(est.visao(us[0], us[1]).resolver(ref, min(max(limite, 1), 200), max(deslocamento, 0)))
+        return out if us[0].interno else _sem_internos(out)
+
+    @app.get("/api/caminho/{ref:path}")
+    def caminho(ref: str, vidas: int = 5, us=Depends(usuario)):
+        out = _json(est.visao(us[0], us[1]).caminho(ref, min(max(vidas, 1), 50)))
+        return out if us[0].interno else _sem_internos(out)
+
+    @app.get("/api/agente/ref/{ref:path}")
+    def para_agente(ref: str, us=Depends(usuario)):
+        """O que o agente do D4 vai ver: allowlist por tipo, sem CNPJ e com pessoas e eventos opacos."""
+        v = est.visao(us[0], us[1])
+        return _json(v.para_agente(_json(v.resolver(ref))))
+
+    # ---------------- Studio (Medipreço) ----------------
+    def _contrato_visivel(u: Usuario, contrato_id: str):
+        c = est.por_contrato.get(contrato_id)
+        if c is None or org_id_do_contrato(contrato_id) not in u.atende:
+            raise HTTPException(404, "não encontrado")
+        return c
+
+    def _fechamento_dict(f) -> dict:
+        d = f.model_dump(mode="json")
+        d["ref"] = f.ref
+        return d
+
+    def _ajuste_dict(a) -> dict:
+        d = a.model_dump(mode="json")
+        d["ref"] = a.ref
+        return d
+
+    @app.get("/api/studio/conciliacao")
+    def studio_conciliacao(org_id: str | None = None, us=Depends(interno)):
+        orgs = [org_visivel(us[0], org_id)] if org_id else sorted(us[0].atende)
+        return {o: est.divergencias(o) for o in orgs}
+
+    @app.get("/api/studio/fechamentos")
+    def studio_fechamentos(contrato_id: str | None = None, us=Depends(interno)):
+        rs = est.repo.todos("SELECT id FROM fechamento ORDER BY contrato_id, competencia, versao")
+        out = []
+        for r in rs:
+            f = est.fech.obter(r["id"])
+            if org_id_do_contrato(f.contrato_id) in us[0].atende and contrato_id in (None, f.contrato_id):
+                out.append(_fechamento_dict(f))
+        return out
+
+    @app.post("/api/studio/fechamentos", status_code=201)
+    async def propor_fechamento(corpo: PropostaFechamento, request: Request,
+                                idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        u = us[0]
+        c = _contrato_visivel(u, corpo.contrato_id)
+        for nome, valor in (corpo.hipoteses or {}).items():
+            prm = c.params.get(nome)
+            if prm is None or prm.status != "hipotese" or (valor != prm.valor and valor not in (prm.alternativas or [])):
+                raise HTTPException(422, f"{nome}: só vale trocar hipótese por alternativa documentada no contrato")
+
+        def faz():
+            f = est.fech.propor(c.contrato_id, c.versao, corpo.competencia, est.agora(), est.base(), u.usuario_id,
+                                corpo.hipoteses or None, corpo.motivo)
+            return 201, _fechamento_dict(f)
+        return await idempotente(request, u, idempotency_key, faz)
+
+    def _fechamento_visivel(u: Usuario, fid: str):
+        f = est.fech.obter(fid)
+        if org_id_do_contrato(f.contrato_id) not in u.atende:
+            raise LookupError(fid)
+        return f
+
+    @app.post("/api/studio/fechamentos/{fid}/aprovar")
+    async def aprovar_fechamento(fid: str, corpo: Aprovacao, request: Request,
+                                 idempotency_key: str | None = Header(default=None), us=Depends(exige("aprovador"))):
+        _fechamento_visivel(us[0], fid)
+        return await idempotente(request, us[0], idempotency_key, lambda: (
+            200, _fechamento_dict(est.fech.aprovar(fid, us[0].usuario_id, corpo.hipoteses_assinadas))))
+
+    @app.get("/api/studio/ajustes")
+    def studio_ajustes(contrato_id: str | None = None, us=Depends(interno)):
+        out = []
+        for a in est.aj.listar(contrato_id, status=("proposto", "aprovado", "aplicado", "rejeitado")):
+            if org_id_do_contrato(a.contrato_id) in us[0].atende:
+                out.append(_ajuste_dict(a))
+        return out
+
+    @app.post("/api/studio/ajustes/conciliacao", status_code=201)
+    async def ajuste_conciliacao(corpo: AjusteDaConciliacao, request: Request,
+                                 idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        u = us[0]
+        linha = next((l for l in est.conciliacao.linhas
+                      if l.nota.nota_id == corpo.nota_id and l.nota.chave == corpo.chave
+                      and est.indice.por_cliente.get(l.nota.cliente) in u.atende), None)
+        if linha is None:
+            raise HTTPException(404, "não encontrado")
+        return await idempotente(request, u, idempotency_key, lambda: (
+            201, _ajuste_dict(est.aj.propor_da_conciliacao(linha, corpo.componente, u.usuario_id))))
+
+    @app.post("/api/studio/ajustes/retroativo", status_code=201)
+    async def ajuste_retroativo(corpo: AjusteRetroativo, request: Request,
+                                idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        u = us[0]
+        _fechamento_visivel(u, corpo.fechamento_id)
+
+        def faz():
+            a = est.aj.propor_retroativo(corpo.fechamento_id, est.agora(), est.base(), u.usuario_id)
+            if a is None:
+                return 200, {"ajuste": None, "mensagem": "nada novo desde o fechamento: nenhum ajuste a propor"}
+            return 201, {"ajuste": _ajuste_dict(a)}
+        return await idempotente(request, u, idempotency_key, faz)
+
+    def _ajuste_visivel(u: Usuario, aid: str):
+        a = est.aj.obter(aid)
+        if org_id_do_contrato(a.contrato_id) not in u.atende:
+            raise LookupError(aid)
+        return a
+
+    @app.post("/api/studio/ajustes/{aid}/aprovar")
+    async def aprovar_ajuste(aid: str, corpo: Aprovacao, request: Request,
+                             idempotency_key: str | None = Header(default=None), us=Depends(exige("aprovador"))):
+        _ajuste_visivel(us[0], aid)
+        return await idempotente(request, us[0], idempotency_key, lambda: (
+            200, _ajuste_dict(est.aj.aprovar(aid, us[0].usuario_id, corpo.hipoteses_assinadas))))
+
+    @app.post("/api/studio/ajustes/{aid}/rejeitar")
+    async def rejeitar_ajuste(aid: str, corpo: Rejeicao, request: Request,
+                              idempotency_key: str | None = Header(default=None), us=Depends(exige("aprovador"))):
+        _ajuste_visivel(us[0], aid)
+        return await idempotente(request, us[0], idempotency_key, lambda: (
+            200, _ajuste_dict(est.aj.rejeitar(aid, us[0].usuario_id, corpo.motivo))))
+
+    @app.post("/api/studio/ajustes/{aid}/aplicar")
+    async def aplicar_ajuste(aid: str, corpo: Aplicacao, request: Request,
+                             idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        _ajuste_visivel(us[0], aid)
+        return await idempotente(request, us[0], idempotency_key, lambda: (
+            200, _ajuste_dict(est.aj.aplicar(aid, corpo.nota_id, corpo.competencia_destino))))
+
+    # ---------------- portal (export estático do Next.js) ----------------
+    if PORTAL.is_dir():
+        app.mount("/_next", StaticFiles(directory=PORTAL / "_next"), name="next")
+
+        @app.get("/{caminho:path}", include_in_schema=False)
+        def portal(caminho: str):
+            if caminho.startswith("api/"):
+                raise HTTPException(404, "não encontrado")
+            alvo = (PORTAL / caminho).resolve()
+            if PORTAL.resolve() not in alvo.parents and alvo != PORTAL.resolve():
+                raise HTTPException(404, "não encontrado")
+            for c in (alvo, alvo.with_suffix(".html"), alvo / "index.html"):
+                if c.is_file():
+                    return FileResponse(c)
+            return FileResponse(PORTAL / "index.html")
+
+    return app
+
+
+def __getattr__(nome: str):
+    # `uvicorn api.app:app` cria o app só quando pedido (os testes usam criar_app com fixtures)
+    if nome == "app":
+        global app
+        app = criar_app(pasta=Path(__file__).resolve().parents[1] / "dados" / "workspace")
+        return app
+    raise AttributeError(nome)
