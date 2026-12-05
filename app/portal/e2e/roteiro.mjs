@@ -147,6 +147,9 @@ try {
     await aba(op, "Conversas");
     await op.getByRole("button", { name: "de onde vem cada número" }).first().click();
     await ve(op, "nota:NF-01306");
+    // a auditoria diz, mensagem a mensagem, se houve IA: aqui não há chave, então tudo é código
+    await ve(op, "intenção por regras (código, sem IA)");
+    await ve(op, "texto de template com números do código (sem IA)");
     await foto(op, "op-aurora-fontes");
   });
 
@@ -158,6 +161,7 @@ try {
     await foto(op, "op-simulador-delta");
     await aba(op, "Agente: uso e custo");
     await ve(op, "Chamadas a LLM");
+    await ve(op, "Onde há IA e onde é código");
     await foto(op, "op-agente-metricas");
   });
 
