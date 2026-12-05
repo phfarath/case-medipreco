@@ -1,0 +1,82 @@
+contrato_id: CT-DELTA
+versao: 1
+numero_contrato: MP-2025-006
+arquivo: delta-beneficios.pdf
+clausulas:
+  '1.1':
+    titulo: DO OBJETO
+    texto: O presente contrato tem por objeto a revenda, pela PARCEIRA, do programa de benefício medicamento da
+      MEDIPREÇO aos clientes da PARCEIRA, para oferta aos respectivos colaboradores e dependentes.
+  '1.2':
+    titulo: DO OBJETO
+    texto: A PARCEIRA contrata com os seus clientes em nome próprio. A MEDIPREÇO não mantém relação comercial direta
+      com os clientes da PARCEIRA.
+  '2.1':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: A PARCEIRA enviará à MEDIPREÇO uma base única, com os colaboradores e dependentes de todos os seus clientes,
+      e a manterá atualizada por arquivo no layout definido pela MEDIPREÇO.
+  '2.2':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: A MEDIPREÇO processará as atualizações recebidas e as refletirá no acesso dos beneficiários ao programa.
+  '3.1':
+    titulo: DO USO DA MARCA
+    texto: A PARCEIRA poderá usar a marca MEDIPREÇO na divulgação do programa aos seus clientes, conforme o manual
+      de marca fornecido pela MEDIPREÇO.
+  '3.2':
+    titulo: DO USO DA MARCA
+    texto: Os materiais de divulgação que usem a marca MEDIPREÇO dependem de aprovação prévia, por escrito.
+  '4.1':
+    titulo: DO ATENDIMENTO
+    texto: A MEDIPREÇO prestará atendimento aos beneficiários pelos canais do aplicativo.
+  '4.2':
+    titulo: DO ATENDIMENTO
+    texto: O atendimento aos clientes da PARCEIRA em assuntos comerciais e de cobrança é de responsabilidade da
+      PARCEIRA.
+  '5.1':
+    titulo: DAS OBRIGAÇÕES DA MEDIPREÇO
+    texto: 'São obrigações da MEDIPREÇO: (a) manter o programa disponível aos beneficiários ativos; (b) prestar
+      atendimento aos beneficiários e à PARCEIRA; (c) disponibilizar à PARCEIRA relatórios periódicos de utilização
+      do programa.'
+  '6.1':
+    titulo: DAS OBRIGAÇÕES DA PARCEIRA
+    texto: 'São obrigações da PARCEIRA: (a) manter a base de beneficiários atualizada; (b) divulgar o programa aos
+      seus clientes; (c) efetuar os pagamentos nos prazos deste contrato.'
+  '7.1':
+    titulo: DA REMUNERAÇÃO
+    texto: 'A PARCEIRA pagará mensalmente à MEDIPREÇO o valor por vida previsto na tabela abaixo, conforme a quantidade
+      de vidas: Quantidade de vidas Valor por vida Até 5.000 R$ 10,00 De 5.001 a 10.000 R$ 9,00 Acima de 10.000
+      R$ 8,00'
+  '7.2':
+    titulo: DA REMUNERAÇÃO
+    texto: Será devida a mensalidade integral de toda vida que tenha permanecido ativa por ao menos 1 (um) dia no
+      mês de referência, independentemente da data de inclusão ou de exclusão.
+  '7.3':
+    titulo: DA REMUNERAÇÃO
+    texto: A PARCEIRA é a única responsável pela exatidão das bases que enviar à MEDIPREÇO.
+  '7.4':
+    titulo: DA REMUNERAÇÃO
+    texto: A nota fiscal será emitida no primeiro dia útil do mês seguinte ao de referência.
+  '8.1':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Este contrato vigora por 12 (doze) meses a partir da data de assinatura e se renova automaticamente por
+      iguais períodos, salvo manifestação contrária de qualquer das partes com 60 (sessenta) dias de antecedência.
+  '8.2':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Qualquer das partes poderá rescindir este contrato sem justa causa, mediante aviso prévio por escrito
+      de 30 (trinta) dias.
+  '9.1':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: As partes manterão sigilo sobre as informações a que tiverem acesso em razão deste contrato, durante
+      a vigência e por 5 (cinco) anos após o seu término.
+  '9.2':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: O tratamento de dados pessoais dos beneficiários observará a Lei nº 13.709/2018 (Lei Geral de Proteção
+      de Dados), cabendo a cada parte as obrigações próprias da sua condição de agente de tratamento.
+  '10.1':
+    titulo: DO FORO
+    texto: 'Fica eleito o foro da Comarca de São Paulo, SP, para dirimir quaisquer questões oriundas deste contrato,
+      com renúncia a qualquer outro, por mais privilegiado que seja. E, por estarem assim justas e contratadas,
+      as partes assinam este instrumento eletronicamente, na presença das testemunhas abaixo. São Paulo, 3 de fevereiro
+      de 2025. ______________________________________ ______________________________________ DELTA BENEFÍCIOS LTDA.
+      MEDIPREÇO SERVIÇOS S.A. ______________________________________ ______________________________________ Testemunha
+      Testemunha Nome: Nome: CPF: CPF:'

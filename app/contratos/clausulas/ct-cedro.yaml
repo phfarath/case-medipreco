@@ -1,0 +1,70 @@
+contrato_id: CT-CEDRO
+versao: 1
+numero_contrato: MP-2024-057
+arquivo: grupo-cedro.pdf
+clausulas:
+  '1.1':
+    titulo: DO OBJETO
+    texto: O presente contrato tem por objeto a disponibilização, pela MEDIPREÇO, do programa de benefício medicamento
+      aos colaboradores do GRUPO CEDRO e aos respectivos dependentes, nas condições deste instrumento.
+  '1.2':
+    titulo: DO OBJETO
+    texto: O programa compreende o acesso dos beneficiários ao aplicativo da MEDIPREÇO, o atendimento aos beneficiários
+      e o portal de gestão disponibilizado ao GRUPO CEDRO.
+  '2.1':
+    titulo: DAS CONTRATANTES
+    texto: As empresas do GRUPO CEDRO aderem a este contrato em conjunto e nas mesmas condições.
+  '2.2':
+    titulo: DAS CONTRATANTES
+    texto: Cada empresa do GRUPO CEDRO é responsável pela base dos seus próprios colaboradores.
+  '3.1':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: O GRUPO CEDRO enviará à MEDIPREÇO a relação de colaboradores e dependentes elegíveis e a manterá atualizada,
+      por arquivo no layout definido pela MEDIPREÇO ou diretamente pelo portal de gestão.
+  '3.2':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: A MEDIPREÇO processará as atualizações recebidas e as refletirá no acesso dos beneficiários ao programa.
+  '4.1':
+    titulo: DAS OBRIGAÇÕES DA MEDIPREÇO
+    texto: 'São obrigações da MEDIPREÇO: (a) manter o programa disponível aos beneficiários ativos; (b) prestar
+      atendimento aos beneficiários e ao GRUPO CEDRO; (c) disponibilizar ao GRUPO CEDRO relatórios periódicos de
+      utilização do programa.'
+  '5.1':
+    titulo: DAS OBRIGAÇÕES DO GRUPO CEDRO
+    texto: 'São obrigações do GRUPO CEDRO: (a) manter a base de beneficiários atualizada; (b) divulgar o programa
+      aos seus colaboradores; (c) efetuar os pagamentos nos prazos deste contrato.'
+  '6.1':
+    titulo: DA REMUNERAÇÃO
+    texto: O GRUPO CEDRO pagará mensalmente à MEDIPREÇO o valor de R$ 8,00 (oito reais) por vida elegível.
+  '6.2':
+    titulo: DA REMUNERAÇÃO
+    texto: A quantidade de vidas corresponderá ao número máximo de vidas elegíveis alcançado no mês de referência.
+  '6.3':
+    titulo: DA REMUNERAÇÃO
+    texto: O valor será rateado entre as empresas do GRUPO CEDRO na proporção das vidas de cada uma, e cada empresa
+      receberá nota fiscal própria, emitida no primeiro dia útil do mês seguinte ao de referência.
+  '7.1':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Este contrato vigora por 12 (doze) meses a partir da data de assinatura e se renova automaticamente por
+      iguais períodos, salvo manifestação contrária de qualquer das partes com 60 (sessenta) dias de antecedência.
+  '7.2':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Qualquer das partes poderá rescindir este contrato sem justa causa, mediante aviso prévio por escrito
+      de 30 (trinta) dias.
+  '8.1':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: As partes manterão sigilo sobre as informações a que tiverem acesso em razão deste contrato, durante
+      a vigência e por 5 (cinco) anos após o seu término.
+  '8.2':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: O tratamento de dados pessoais dos beneficiários observará a Lei nº 13.709/2018 (Lei Geral de Proteção
+      de Dados), cabendo a cada parte as obrigações próprias da sua condição de agente de tratamento.
+  '9.1':
+    titulo: DO FORO
+    texto: 'Fica eleito o foro da Comarca de São Paulo, SP, para dirimir quaisquer questões oriundas deste contrato,
+      com renúncia a qualquer outro, por mais privilegiado que seja. E, por estarem assim justas e contratadas,
+      as partes assinam este instrumento eletronicamente, na presença das testemunhas abaixo. São Paulo, 18 de novembro
+      de 2024. ______________________________________ ______________________________________ CEDRO VAREJO S.A. CEDRO
+      LOJAS SUL LTDA. ______________________________________ ______________________________________ CEDRO DISTRIBUIÇÃO
+      LTDA. MEDIPREÇO SERVIÇOS S.A. ______________________________________ ______________________________________
+      Testemunha Testemunha Nome: Nome: CPF: CPF:'

@@ -119,3 +119,16 @@ def contrato_vigente(versoes: list[ContratoVersao], dia: date) -> ContratoVersao
     if not validas:
         raise LookupError("nenhuma versão vigente na data")
     return max(validas, key=lambda c: c.versao)
+
+
+PASTA_CLAUSULAS = PASTA_CONTRATOS / "clausulas"
+
+
+def carregar_clausulas(pasta: Path = PASTA_CLAUSULAS) -> dict[tuple[str, int], dict]:
+    """Catálogo com o texto literal das cláusulas (extraído do PDF por ferramentas/extrair_clausulas.py).
+    Chave: (contrato_id, versao)."""
+    out = {}
+    for arq in sorted(pasta.glob("*.yaml")):
+        d = yaml.safe_load(arq.read_text(encoding="utf-8"))
+        out[(d["contrato_id"], int(d.get("versao", 1)))] = d
+    return out

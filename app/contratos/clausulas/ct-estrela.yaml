@@ -1,0 +1,73 @@
+contrato_id: CT-ESTRELA
+versao: 1
+numero_contrato: MP-2025-033
+arquivo: estrela-industria.pdf
+clausulas:
+  '1.1':
+    titulo: DO OBJETO
+    texto: O presente contrato tem por objeto a disponibilização, pela MEDIPREÇO, do programa de benefício medicamento
+      aos colaboradores da CONTRATANTE e aos respectivos dependentes, nas condições deste instrumento.
+  '1.2':
+    titulo: DO OBJETO
+    texto: O programa compreende o acesso dos beneficiários ao aplicativo da MEDIPREÇO, o atendimento aos beneficiários
+      e o portal de gestão disponibilizado à CONTRATANTE.
+  '2.1':
+    titulo: DAS CONTRATANTES
+    texto: A CONTRATANTE adere a este contrato por sua matriz e por sua filial, nas mesmas condições.
+  '2.2':
+    titulo: DAS CONTRATANTES
+    texto: A matriz representa a filial perante a MEDIPREÇO para todos os fins deste contrato.
+  '3.1':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: A CONTRATANTE enviará à MEDIPREÇO a relação de colaboradores e dependentes elegíveis e a manterá atualizada,
+      por arquivo no layout definido pela MEDIPREÇO ou diretamente pelo portal de gestão.
+  '3.2':
+    titulo: DA BASE DE BENEFICIÁRIOS
+    texto: A MEDIPREÇO processará as atualizações recebidas e as refletirá no acesso dos beneficiários ao programa.
+  '4.1':
+    titulo: DAS OBRIGAÇÕES DAS PARTES
+    texto: 'São obrigações da MEDIPREÇO: (a) manter o programa disponível aos beneficiários ativos; (b) prestar
+      atendimento aos beneficiários e à CONTRATANTE; (c) disponibilizar à CONTRATANTE relatórios periódicos de utilização
+      do programa.'
+  '4.2':
+    titulo: DAS OBRIGAÇÕES DAS PARTES
+    texto: 'São obrigações da CONTRATANTE: (a) manter a base de beneficiários atualizada; (b) divulgar o programa
+      aos seus colaboradores; (c) efetuar os pagamentos nos prazos deste contrato.'
+  '5.1':
+    titulo: DA REMUNERAÇÃO
+    texto: A CONTRATANTE pagará mensalmente à MEDIPREÇO o valor de R$ 9,50 (nove reais e cinquenta centavos) por
+      vida elegível da matriz e da filial, apurada pela posição da base no dia 26 (vinte e seis) do mês de referência.
+  '5.2':
+    titulo: DA REMUNERAÇÃO
+    texto: Fica estabelecido o faturamento mínimo correspondente a 500 (quinhentas) vidas por mês.
+  '5.3':
+    titulo: DA REMUNERAÇÃO
+    texto: A CONTRATANTE deverá informar à MEDIPREÇO as admissões e os desligamentos em até 5 (cinco) dias úteis
+      da data em que ocorrerem.
+  '5.4':
+    titulo: DA REMUNERAÇÃO
+    texto: Será emitida uma única nota fiscal, contra a matriz, no primeiro dia útil do mês seguinte ao de referência.
+  '6.1':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Este contrato vigora por 12 (doze) meses a partir da data de assinatura e se renova automaticamente por
+      iguais períodos, salvo manifestação contrária de qualquer das partes com 60 (sessenta) dias de antecedência.
+  '6.2':
+    titulo: DA VIGÊNCIA E DA RESCISÃO
+    texto: Qualquer das partes poderá rescindir este contrato sem justa causa, mediante aviso prévio por escrito
+      de 30 (trinta) dias.
+  '7.1':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: As partes manterão sigilo sobre as informações a que tiverem acesso em razão deste contrato, durante
+      a vigência e por 5 (cinco) anos após o seu término.
+  '7.2':
+    titulo: DA CONFIDENCIALIDADE E DA PROTEÇÃO DE DADOS
+    texto: O tratamento de dados pessoais dos beneficiários observará a Lei nº 13.709/2018 (Lei Geral de Proteção
+      de Dados), cabendo a cada parte as obrigações próprias da sua condição de agente de tratamento.
+  '8.1':
+    titulo: DO FORO
+    texto: 'Fica eleito o foro da Comarca de São Paulo, SP, para dirimir quaisquer questões oriundas deste contrato,
+      com renúncia a qualquer outro, por mais privilegiado que seja. E, por estarem assim justas e contratadas,
+      as partes assinam este instrumento eletronicamente, na presença das testemunhas abaixo. São Paulo, 9 de junho
+      de 2025. ______________________________________ ______________________________________ ESTRELA INDÚSTRIA METALÚRGICA
+      MEDIPREÇO SERVIÇOS S.A. LTDA. ______________________________________ ______________________________________
+      Testemunha Testemunha Nome: Nome: CPF: CPF:'
