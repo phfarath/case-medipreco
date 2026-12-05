@@ -1,0 +1,5 @@
+# Opcional: só para testar a qualidade das respostas com um LLM real (revisão do D4, ponto 5).
+# Sem este arquivo e sem ANTHROPIC_API_KEY, a API, o portal e as jornadas da Delta e da Aurora funcionam
+# do mesmo jeito (regras + templates). Fixado na última 1.x: a 2.x muda a versão da API que o SDK envia.
+-r requirements.txt
+anthropic==1.17.0

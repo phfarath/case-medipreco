@@ -5,8 +5,12 @@ mesmo jeito, com classificação por regras e respostas por template. Nos testes
 que devolve respostas escritas no teste e contagens de tokens declaradas no teste: ele existe para exercitar
 o verificador e o registro, NÃO é medida de custo.
 
-Preços (USD por milhão de tokens, entrada/saída) da referência da API consultada em 05/12/2026. O custo de
-cada chamada é calculado com os tokens que a API devolve (`usage`), nunca estimado.
+Preços (USD por milhão de tokens, entrada/saída) conferidos em 05/12/2026 na referência de modelos da API
+(Haiku 5.5: US$ 0,10 / 0,50 para pedidos de até 100 mil tokens, que é sempre o nosso caso; Sonnet 5.5: 2 / 10;
+Opus 5.5: 4 / 20). O custo de cada chamada é calculado com os tokens que a API devolve (`usage`), nunca estimado.
+
+Como ligar um LLM real (revisão do D4, ponto 5): `pip install -r requirements-llm.txt` e ANTHROPIC_API_KEY no
+ambiente. Sem a chave, nada muda para o usuário: classificação por regras, texto por template.
 """
 from __future__ import annotations
 
@@ -56,9 +60,14 @@ class ClienteAnthropic:
 
     def completar(self, sistema: str, usuario: str, modelo: str = MODELO_PEQUENO, max_tokens: int = 400) -> RespostaLLM:
         t0 = time.perf_counter()
+        # Reescrever o tom e classificar uma frase não pedem raciocínio longo: no Haiku 5.5 o pensamento vem ligado
+        # por padrão e pode gastar o max_tokens antes do texto, então desligamos (aceito no esforço padrão).
+        extra = {"thinking": {"type": "disabled"}} if modelo.startswith("claude-haiku") else {}
         r = self._c.messages.create(model=modelo, max_tokens=max_tokens, system=sistema,
-                                    messages=[{"role": "user", "content": usuario}])
-        texto = "".join(b.text for b in r.content if b.type == "text")
+                                    messages=[{"role": "user", "content": usuario}], **extra)
+        # recusa ou corte por tamanho: devolve vazio, o verificador reprova e vai o template
+        texto = "" if r.stop_reason in ("refusal", "max_tokens") else "".join(
+            b.text for b in r.content if b.type == "text")
         return RespostaLLM(texto, modelo, r.usage.input_tokens, r.usage.output_tokens,
                            (time.perf_counter() - t0) * 1000, real=True)
 
