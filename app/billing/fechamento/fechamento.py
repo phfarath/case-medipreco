@@ -29,11 +29,16 @@ from ..base.base_vidas import BaseVidas
 from ..core.contratos import ContratoVersao
 from ..core.memoria import Ref
 from ..core.motor import Calculo, calcular
+from .janela import conferir_janela
 from .repositorio import Repositorio
 
 
 class CompetenciaFechada(RuntimeError):
     """Já existe fechamento aprovado: diferença nova vira ajuste, não nova versão."""
+
+
+class FechamentoBloqueado(RuntimeError):
+    """Há pendência bloqueante (lote em quarentena, contestação aberta) para o contrato."""
 
 
 class FechamentoImutavel(RuntimeError):
@@ -96,8 +101,10 @@ class ServicoFechamento:
     """Única porta de escrita de fechamentos. Ninguém (nem o agente) grava valor por fora daqui."""
 
     def __init__(self, repo: Repositorio, versoes_contrato: list[ContratoVersao], sal_opaco: bytes | None = None,
-                 relogio=datetime.now):
+                 relogio=datetime.now, bloqueios=None):
         self.repo = repo
+        # Revisão do D3, ponto 5: quem conhece as pendências (o workspace) diz o que bloqueia o contrato.
+        self._bloqueios = bloqueios or (lambda contrato_id, competencia: [])
         self.versoes = {(c.contrato_id, c.versao): c for c in versoes_contrato}
         self._sal = sal_opaco if sal_opaco is not None else config.sal_opaco()   # revisão, ponto 8
         self._agora = relogio
@@ -133,6 +140,8 @@ class ServicoFechamento:
     def propor(self, contrato_id: str, versao_contrato: int, competencia: str, K: datetime, base: BaseVidas,
                proposto_por: str, hipoteses: dict[str, Any] | None = None, motivo: str | None = None) -> Fechamento:
         c0 = self.versoes[(contrato_id, versao_contrato)]
+        conferir_janela(c0, competencia, K)
+        self._conferir_bloqueios(contrato_id, competencia)
         c = c0.com_hipoteses(hipoteses)
         calc = calcular(c0, competencia, K, base, hipoteses, detalhar=True)
         he = hash_entrada(c, competencia, K, base)
@@ -178,6 +187,7 @@ class ServicoFechamento:
             raise PermissionError("fechamento exige aprovador diferente de quem propôs")
         if hipoteses_assinadas != f.params_hipotese_assinados:
             raise ValueError(f"hipóteses assinadas {hipoteses_assinadas} ≠ usadas {f.params_hipotese_assinados}")
+        self._conferir_bloqueios(f.contrato_id, f.competencia)     # pode ter surgido entre propor e aprovar
         agora = self._agora().isoformat()
         with self.repo.transacao() as con:
             # registro da aprovação primeiro: o banco só aceita status 'aprovado' se ele existir (trigger)
@@ -189,6 +199,11 @@ class ServicoFechamento:
             if cur.rowcount != 1:
                 raise FechamentoImutavel(f"{fid} mudou de estado durante a aprovação")
         return self.obter(fid)
+
+    def _conferir_bloqueios(self, contrato_id: str, competencia: str) -> None:
+        b = self._bloqueios(contrato_id, competencia)
+        if b:
+            raise FechamentoBloqueado(f"{contrato_id} {competencia} tem pendência bloqueante: " + "; ".join(b))
 
     # ---------------- reprodução ----------------
     def reproduzir(self, fid: str, base: BaseVidas) -> Reproducao:

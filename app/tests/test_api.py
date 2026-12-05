@@ -225,7 +225,7 @@ def test_cliente_nao_ve_o_studio(api):
     assert api.get("/api/studio/conciliacao", headers=rh).status_code == 404
     assert api.get("/api/studio/ajustes", headers=rh).status_code == 404
     r = api.post("/api/studio/fechamentos", headers=escrita(rh), json={"contrato_id": "CT-AURORA",
-                                                                        "competencia": "2026-11"})
+                                                                        "competencia": "2026-10"})
     assert r.status_code == 403
 
 
@@ -296,10 +296,10 @@ def test_idempotency_key(api):
 def test_corpo_nao_aceita_quem_propoe_nem_quem_aprova(api):
     op = entrar(api, "op.ana")
     r = api.post("/api/studio/fechamentos", headers=escrita(op),
-                 json={"contrato_id": "CT-AURORA", "competencia": "2026-11", "proposto_por": "aprov.bia"})
+                 json={"contrato_id": "CT-AURORA", "competencia": "2026-10", "proposto_por": "aprov.bia"})
     assert r.status_code == 422
     f = api.post("/api/studio/fechamentos", headers=escrita(op),
-                 json={"contrato_id": "CT-AURORA", "competencia": "2026-11"}).json()
+                 json={"contrato_id": "CT-AURORA", "competencia": "2026-10"}).json()
     assert f["proposto_por"] == "op.ana"
     bia = entrar(api, "aprov.bia")
     r = api.post(f"/api/studio/fechamentos/{f['id']}/aprovar", headers=escrita(bia),
@@ -310,7 +310,7 @@ def test_corpo_nao_aceita_quem_propoe_nem_quem_aprova(api):
 def test_nenhuma_rota_aceita_valor(api):
     """Ponto 1 na API: valor em dinheiro não entra por corpo nenhum (extra='forbid')."""
     op = entrar(api, "op.ana")
-    for rota, corpo in (("/api/studio/fechamentos", {"contrato_id": "CT-AURORA", "competencia": "2026-11"}),
+    for rota, corpo in (("/api/studio/fechamentos", {"contrato_id": "CT-AURORA", "competencia": "2026-10"}),
                         ("/api/studio/ajustes/conciliacao", {"nota_id": "x", "chave": "y", "componente": "z"}),
                         ("/api/studio/ajustes/retroativo", {"fechamento_id": "x"})):
         r = api.post(rota, headers=escrita(op), json={**corpo, "valor": "-999.00"})
@@ -325,14 +325,14 @@ def test_nenhuma_rota_aceita_valor(api):
 def test_hipotese_so_por_alternativa_documentada(api):
     op = entrar(api, "op.ana")
     r = api.post("/api/studio/fechamentos", headers=escrita(op),
-                 json={"contrato_id": "CT-AURORA", "competencia": "2026-11", "hipoteses": {"preco_plus": 1}})
+                 json={"contrato_id": "CT-AURORA", "competencia": "2026-10", "hipoteses": {"preco_plus": 1}})
     assert r.status_code == 422
 
 
 def test_quem_propos_nao_aprova_mesmo_com_os_dois_papeis(api):
     duplo = entrar(api, "op.duplo")
     f = api.post("/api/studio/fechamentos", headers=escrita(duplo),
-                 json={"contrato_id": "CT-AURORA", "competencia": "2026-11"}).json()
+                 json={"contrato_id": "CT-AURORA", "competencia": "2026-10"}).json()
     r = api.post(f"/api/studio/fechamentos/{f['id']}/aprovar", headers=escrita(duplo),
                  json={"hipoteses_assinadas": f["params_hipotese_assinados"]})
     assert r.status_code == 403
@@ -344,6 +344,11 @@ def test_quem_propos_nao_aprova_mesmo_com_os_dois_papeis(api):
 # ---------------------------------------------------------------- Studio: fechamento, retroativo e ajuste
 def test_fechar_movimento_tardio_vira_retroativo_aprovado_e_aplicado(api, estado):
     op, bia, rh = entrar(api, "op.ana"), entrar(api, "aprov.bia"), entrar(api, "rh.aurora")
+    # revisão do D3, ponto 5: novembro da Aurora só fecha depois da foto do dia 26
+    r = api.post("/api/studio/fechamentos", headers=escrita(op), json={"contrato_id": "CT-AURORA", "competencia": "2026-11"})
+    assert r.status_code == 409 and "26/11/2026" in r.json()["detail"]
+    T0 = datetime(2026, 11, 26, 10)
+    estado.agora.t = T0
     previa = api.get(f"/api/orgs/{AURORA}/previa", headers=rh).json()[0]
     f = api.post("/api/studio/fechamentos", headers=escrita(op),
                  json={"contrato_id": "CT-AURORA", "competencia": "2026-11"}).json()
@@ -358,13 +363,13 @@ def test_fechar_movimento_tardio_vira_retroativo_aprovado_e_aplicado(api, estado
     # mesmo instante do fechamento: recusa; um dia depois, sem nada novo: nada a propor
     r = api.post("/api/studio/ajustes/retroativo", headers=escrita(op), json={"fechamento_id": f["id"]})
     assert r.status_code == 422 and "posterior" in r.json()["detail"]
-    estado.agora.t = EXTRACAO + timedelta(days=1)
+    estado.agora.t = T0 + timedelta(days=1)
     r = api.post("/api/studio/ajustes/retroativo", headers=escrita(op), json={"fechamento_id": f["id"]})
     assert r.status_code == 200 and r.json()["ajuste"] is None
 
     # o RH informa depois uma entrada de 10/11: vira retroativo de +1 Plus
-    estado.agora.t = EXTRACAO + timedelta(days=1, hours=1)
-    enviar(api, rh, csv(f"PN-020,titular,,{CNPJ_AURORA},entrada,Plus,2026-11-10"))
+    estado.agora.t = T0 + timedelta(days=1, hours=1)
+    enviar(api, rh, csv(f"PN-020,titular,,{CNPJ_AURORA},entrada,Plus,2026-11-20"))
     r = api.post("/api/studio/ajustes/retroativo", headers=escrita(op), json={"fechamento_id": f["id"]})
     assert r.status_code == 201, r.text
     aj = r.json()["ajuste"]

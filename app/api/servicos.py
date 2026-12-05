@@ -95,7 +95,8 @@ class Estado:
         self.usuarios: dict[str, Usuario] = cadastro_demo(self.orgs)
         self.agora = relogio
         self.agora_real = relogio_real
-        self.fech = ServicoFechamento(self.repo, list(self.contratos.values()), relogio=relogio_real)
+        self.fech = ServicoFechamento(self.repo, list(self.contratos.values()), relogio=relogio_real,
+                                      bloqueios=self.bloqueios_de_fechamento)
         self.aj = ServicoAjustes(self.repo, self.contratos, self.fech, notas=self.notas, relogio=relogio_real)
         self._conc = conciliacao
         self._calcs: dict[str, Calculo] = {}
@@ -152,6 +153,17 @@ class Estado:
         if not excluir_lotes:
             self._bases[chave] = (self.loja.versao, b)
         return b
+
+    BLOQUEIAM_FECHAMENTO = ("lote_suspeito", "contestacao")
+
+    def bloqueios_de_fechamento(self, contrato_id: str, competencia: str) -> list[str]:
+        """Revisão do D3, ponto 5. DECISÃO: lote em quarentena e contestação aberta da organização bloqueiam o
+        fechamento de todos os contratos dela; linha rejeitada não bloqueia (é do RH e pode nunca voltar)."""
+        org = org_id_do_contrato(contrato_id)
+        q = ",".join("?" * len(self.BLOQUEIAM_FECHAMENTO))
+        return [f"{r['id']} ({r['tipo']}: {r['titulo']})" for r in self.loja.todos(
+            f"SELECT id, tipo, titulo FROM pendencia WHERE org_id=? AND status='aberta' AND tipo IN ({q}) ORDER BY id",
+            org, *self.BLOQUEIAM_FECHAMENTO)]
 
     def lotes_em_quarentena(self, org_id: str) -> list[dict]:
         return [dict(r) for r in self.loja.todos(

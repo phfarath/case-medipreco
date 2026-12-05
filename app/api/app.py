@@ -27,7 +27,7 @@ from billing import config
 from billing.acesso import org_id_do_contrato
 from billing.ajustes import ConflitoIdempotencia
 from billing.core.simulador import SemFaixa, simular
-from billing.fechamento import CompetenciaFechada, FechamentoImutavel
+from billing.fechamento import CompetenciaFechada, FechamentoBloqueado, FechamentoImutavel, ForaDaJanela, janela
 from billing.rastreio import RefDesconhecida
 from billing.saida_agente import VazamentoNaSaida
 
@@ -61,6 +61,10 @@ class Correcao(Corpo):
 class Contestacao(Corpo):
     ref: str = Field(min_length=3, max_length=300)
     motivo: str = Field(min_length=3, max_length=2000)
+
+
+class Liberacao(Corpo):
+    motivo: str = Field(min_length=3, max_length=500)
 
 
 class PropostaFechamento(Corpo):
@@ -124,6 +128,8 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
     app.add_exception_handler(ValueError, _handler(422))
     app.add_exception_handler(CompetenciaFechada, _handler(409))
     app.add_exception_handler(FechamentoImutavel, _handler(409))
+    app.add_exception_handler(FechamentoBloqueado, _handler(409))
+    app.add_exception_handler(ForaDaJanela, _handler(409))
     app.add_exception_handler(ConflitoIdempotencia, _handler(409))
     app.add_exception_handler(sqlite3.IntegrityError, _handler(409))
     app.add_exception_handler(VazamentoNaSaida, _handler(500))
@@ -330,6 +336,27 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
         d = a.model_dump(mode="json")
         d["ref"] = a.ref
         return d
+
+    @app.get("/api/studio/fechamentos/janela/{contrato_id}/{competencia}")
+    def studio_janela(contrato_id: str, competencia: str, us=Depends(interno)):
+        c = _contrato_visivel(us[0], contrato_id)
+        j = janela(c, competencia)
+        return {**j.model_dump(mode="json"), "aberta": est.agora() >= j.abre_em,
+                "bloqueios": est.bloqueios_de_fechamento(contrato_id, competencia)}
+
+    @app.post("/api/studio/lotes/{lid}/liberar")
+    async def liberar_lote(lid: str, corpo: Liberacao, request: Request,
+                           idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        l = est.loja.um("SELECT org_id FROM lote WHERE id=?", lid)
+        if l is None or l["org_id"] not in us[0].atende:
+            raise HTTPException(404, "não encontrado")
+
+        def faz():
+            try:
+                return 200, est.liberar_quarentena(us[0], lid, corpo.motivo)
+            except ValueError as e:
+                return 409, {"detail": str(e)}
+        return await idempotente(request, us[0], idempotency_key, faz)
 
     @app.get("/api/studio/simulador/{contrato_id}")
     def studio_simulador(contrato_id: str, de: int = 4900, ate: int = 6000, passo: int = 50,
