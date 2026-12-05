@@ -1,3 +1,4 @@
+import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -6,6 +7,7 @@ import pytest
 
 APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
+os.environ["MEDIPRECO_AMBIENTE"] = "teste"   # segredos fixos só aqui (revisão do D2, ponto 8)
 
 from billing.base import BaseVidas, Evento, Pessoa, carregar_base, carregar_notas  # noqa: E402
 from billing.core import carregar_contratos  # noqa: E402
@@ -74,4 +76,19 @@ def conciliacao_real(notas, contratos, base_real):
     """Conciliação completa (com a grade de hipóteses) das notas reais: ~12 s, calculada uma vez por sessão."""
     from billing.conciliacao import conciliar
     return conciliar(notas, contratos, base_real)
+
+
+# ---------------- revisão do D2: escopo e notas sintéticas ----------------
+def escopo_total(contratos, usuario="teste-interno", sessao=""):
+    """Escopo da equipe interna com a lista explícita de todas as organizações (não existe curinga)."""
+    from billing.acesso import Escopo, organizacoes
+    return Escopo(usuario, frozenset(organizacoes(contratos)), sessao=sessao)
+
+
+def nota_futura(nota_id, cliente, cnpj, competencia, quantidade=1, valor="0.00"):
+    """Nota emitida depois da extração, para receber ajustes nos testes (a validação exige que ela exista)."""
+    return {"nota_id": nota_id, "cliente": cliente, "tomador": cliente, "cnpj_tomador": cnpj,
+            "competencia": competencia, "data_emissao": f"{competencia}-02", "contagem_em": f"{competencia}-01 09:00:00",
+            "item": "Mensalidade", "base_calculo": "vidas", "quantidade": quantidade, "valor_unitario": valor,
+            "valor_item": valor, "observacao": "nota sintética de teste"}
 

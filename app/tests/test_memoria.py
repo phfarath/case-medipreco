@@ -11,7 +11,7 @@ from billing.core import calcular
 from billing.core.contratos import carregar_clausulas
 from billing.core.memoria import Ref, clausulas_da_fonte
 from billing.rastreio import Rastreador, RefDesconhecida
-from conftest import AURORA, BRAVO, CEDRO, DELTA, dt
+from conftest import AURORA, BRAVO, CEDRO, DELTA, dt, escopo_total
 
 HOJE = datetime(2026, 11, 13)
 COMPS = ["2026-08", "2026-09", "2026-10"]
@@ -24,7 +24,7 @@ def calculos(contratos, base_real):
 
 @pytest.fixture(scope="module")
 def rast(contratos, base_real, notas, calculos):
-    r = Rastreador(contratos, base_real, notas)
+    r = Rastreador(contratos, base_real, notas).visao(escopo_total(contratos))
     for c in calculos:
         r.registrar(c)
     return r

@@ -12,7 +12,7 @@ from billing.base.repositorio import EXTRACAO
 from billing.core import compensacao_bravo
 from billing.fechamento import Repositorio, ServicoFechamento
 from billing.rastreio import Rastreador
-from conftest import DELTA
+from conftest import AURORA, DELTA, escopo_total, nota_futura
 
 EMIS = datetime(2026, 11, 2)
 
@@ -34,8 +34,10 @@ def fech(repo, contratos, relogio):
 
 
 @pytest.fixture
-def aj(repo, contratos, fech, relogio):
-    return ServicoAjustes(repo, contratos, fech, relogio=relogio)
+def aj(repo, contratos, fech, relogio, notas):
+    futuras = [nota_futura("NF-09999", "Aurora Logística", AURORA, "2026-12"),
+               nota_futura("NF-10000", "Aurora Logística", AURORA, "2026-12")]
+    return ServicoAjustes(repo, contratos, fech, notas=notas + futuras, relogio=relogio)
 
 
 def _linha(conc, nota_id):
@@ -73,19 +75,19 @@ def test_propor_de_novo_devolve_o_mesmo_ajuste(aj, conciliacao_real):
 
 
 def test_mesma_chave_com_outro_valor_e_conflito(aj):
-    aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []}, chave_motivo="k")
+    aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []}, chave_motivo="k")
     with pytest.raises(ConflitoIdempotencia):
-        aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("16"), "ana", {"refs": []}, chave_motivo="k")
+        aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("16"), "ana", {"refs": []}, chave_motivo="k")
 
 
 def test_valor_zero_nao_vira_ajuste(aj):
     with pytest.raises(ValueError):
-        aj.propor("CT-AURORA", "2026-09", "janela", "nada", D("0"), "ana", {"refs": []})
+        aj._propor("CT-AURORA", "2026-09", "janela", "nada", D("0"), "ana", {"refs": []})
 
 
 # ---------------- aprovação humana ----------------
 def test_quem_propoe_nao_aprova(aj, repo):
-    a = aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
+    a = aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
     with pytest.raises(PermissionError):
         aj.aprovar(a.id, " ANA ", {})
     with pytest.raises(sqlite3.IntegrityError):                   # o banco também recusa
@@ -103,7 +105,7 @@ def test_aprovacao_exige_assinar_exatamente_as_hipoteses(aj, conciliacao_real):
 
 
 def test_so_ajuste_aprovado_entra_em_nota_e_aplicar_e_idempotente(aj):
-    a = aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
+    a = aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
     with pytest.raises(PermissionError):
         aj.aplicar(a.id, "NF-09999", "2026-12")
     aj.aprovar(a.id, "bia", {})
@@ -117,7 +119,7 @@ def test_so_ajuste_aprovado_entra_em_nota_e_aplicar_e_idempotente(aj):
 
 
 def test_rejeitado_e_terminal_e_sai_do_saldo(aj):
-    a = aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
+    a = aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
     r = aj.rejeitar(a.id, "bia", "evento de RH contestado")
     assert r.status == "rejeitado" and aj.saldo("CT-AURORA", "2026-09") == 0
     with pytest.raises(ValueError):
@@ -125,7 +127,7 @@ def test_rejeitado_e_terminal_e_sai_do_saldo(aj):
 
 
 def test_banco_nao_deixa_mudar_valor_nem_apagar_nem_mexer_no_aplicado(aj, repo):
-    a = aj.propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
+    a = aj._propor("CT-AURORA", "2026-09", "janela", "teste", D("15"), "ana", {"refs": []})
     for sql in ("UPDATE ajuste SET valor='99' WHERE id=?", "DELETE FROM ajuste WHERE id=?"):
         with pytest.raises(sqlite3.IntegrityError):
             with repo.transacao() as con:
@@ -160,14 +162,14 @@ def test_bravo_nao_aceita_o_erro_pela_conciliacao_nem_retroativo_separado(aj, br
         with pytest.raises(ValueError):
             aj.propor_da_conciliacao(l, comp, "operacao")
     with pytest.raises(ValueError):
-        aj.propor("CT-BRAVO", "2026-09", "4.4", "segunda 4.4 contra o cobrado", D("-2445"), "x", {"refs": []},
+        aj._propor("CT-BRAVO", "2026-09", "4.4", "segunda 4.4 contra o cobrado", D("-2445"), "x", {"refs": []},
                   chave_motivo="contra_cobrado")
     assert aj.saldo("CT-BRAVO", "2026-09") == D("-2445.00")
 
 
 def test_compensacao_44_nao_existe_fora_do_pre_pago(aj):
     with pytest.raises(ValueError):
-        aj.propor("CT-AURORA", "2026-09", "4.4", "x", D("10"), "ana", {"refs": []})
+        aj._propor("CT-AURORA", "2026-09", "4.4", "x", D("10"), "ana", {"refs": []})
 
 
 # ---------------- retroativo sobre fechamento congelado ----------------
@@ -227,7 +229,7 @@ def test_retroativo_so_sobre_fechamento_aprovado_e_conhecimento_posterior(aj, fe
 def test_ajuste_e_navegavel_no_rastreador(aj, contratos, base_real, notas, bravo_set):
     a, b = aj.propor_bravo(bravo_set, "NF-01187", "operacao")
     aj.aprovar(a.id, "financeiro", a.hipoteses)
-    rast = Rastreador(contratos, base_real, notas)
+    rast = Rastreador(contratos, base_real, notas).visao(escopo_total(contratos))
     assert aj.registrar_no_rastreador(rast) == 2
     r = rast.resolver(a.ref)
     assert r["tipo"] == "ajuste" and r["valor"] == "-2490.00" and "nota:NF-01187" in r["links"]

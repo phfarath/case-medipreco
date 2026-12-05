@@ -14,6 +14,7 @@ from billing.conciliacao import COMPONENTES, conciliar, registrar_no_rastreador
 from billing.core import calcular, carregar_contratos, compensacao_bravo
 from billing.core.contratos import carregar_clausulas
 from billing.fechamento import Repositorio, ServicoFechamento
+from billing.acesso import Escopo, organizacoes
 from billing.rastreio import Rastreador
 
 SAIDAS = Path(__file__).resolve().parents[1] / "saidas"
@@ -27,7 +28,9 @@ def confere(rotulo, nosso, deles):
 
 
 # ---------------- 1. conciliação ----------------
-rast = Rastreador(contratos, base, notas, carregar_clausulas())
+# leitura com escopo explícito da equipe interna (todas as organizações listadas, sem curinga)
+rast = Rastreador(contratos, base, notas, carregar_clausulas()).visao(
+    Escopo("rodar_d2", frozenset(organizacoes(contratos)), sessao="rodar_d2"))
 conc = conciliar(notas, contratos, base, registrar=rast.registrar)
 registrar_no_rastreador(rast, conc, base, contratos)
 v2 = {(x["cliente"], x["competencia"], x["linha"]): x for x in json.loads((SAIDAS / "conciliacao_v2.json").read_text())}
@@ -71,7 +74,13 @@ out += ["", f"Navegação: {l.ref_componente('D_retro')} -> {comp['para']} (vers
 relogio = iter(datetime(2026, 12, 5, 9, m) for m in range(60))
 repo = Repositorio(":memory:")
 fech = ServicoFechamento(repo, list(contratos.values()), relogio=lambda: next(relogio))
-aj = ServicoAjustes(repo, contratos, fech, relogio=lambda: next(relogio))
+# nota de dezembro que vai receber a correção da Bravo (sintética: o kit termina em novembro)
+nota_dez = {"nota_id": "NF-nova-bravo", "cliente": "Bravo Tecnologia", "tomador": "Bravo Tecnologia",
+            "cnpj_tomador": contratos["Bravo Tecnologia"].cnpjs[0], "competencia": "2026-12",
+            "data_emissao": "2026-11-27", "contagem_em": "2026-11-26 09:00:00", "item": "Mensalidade antecipada",
+            "base_calculo": "titulares", "quantidade": 0, "valor_unitario": "0.00", "valor_item": "0.00",
+            "observacao": "sintética"}
+aj = ServicoAjustes(repo, contratos, fech, notas=notas + [nota_dez], relogio=lambda: next(relogio))
 out = ["D2: fechamento congelado, ajustes com aprovação humana e compensação da Bravo (conferido com scripts/07)", ""]
 
 f = fech.propor("CT-DELTA", 1, "2026-10", datetime(2026, 11, 2), base, "operacao")
@@ -102,7 +111,7 @@ out += [f"  repetir a proposta devolve {[p.id for p in repetidas]}",
         f"  saldo {saldo} (scripts/07: {m.group(1)}; dupla devolução seria {duplo.group(1)})"]
 for p in parcelas:
     aj.aprovar(p.id, "financeiro", p.hipoteses)
-aj.aplicar(parcelas[0].id, "NF-nova-bravo", "2026-12")
+aj.aplicar(parcelas[0].id, "NF-nova-bravo")
 aj.registrar_no_rastreador(rast)
 out += ["", "Ajuste visto pelo rastreador:", json.dumps(rast.resolver(parcelas[0].ref), ensure_ascii=False, indent=1, default=str)]
 out += ["", "Conferência: " + ("OK, tudo bate com os scripts de investigação" if not falhas else "FALHOU")] + falhas

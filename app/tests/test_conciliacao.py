@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from billing.conciliacao import COMPONENTES, conciliar, linhas_de_nota, registrar_no_rastreador
+from conftest import escopo_total
 from billing.rastreio import Rastreador
 
 V2 = Path(__file__).resolve().parents[2] / "saidas" / "conciliacao_v2.json"
@@ -128,7 +129,7 @@ def test_trocar_hipotese_padrao_muda_o_cenario(notas, contratos, base_real):
 
 # ---------------- navegação ----------------
 def test_componente_navegavel_ate_as_linhas_do_motor(conc, notas, contratos, base_real):
-    rast = Rastreador(contratos, base_real, notas)
+    rast = Rastreador(contratos, base_real, notas).visao(escopo_total(contratos))
     c2 = conciliar([n for n in notas if n["nota_id"] == "NF-01187"], contratos, base_real, grade=False,
                    registrar=rast.registrar)
     registrar_no_rastreador(rast, c2, base_real, contratos)
