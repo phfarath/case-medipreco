@@ -55,6 +55,9 @@ class Rastreador:
         self.indice = Indice(vs)
         self.base = base
         self.notas = {n["nota_id"]: n for n in (notas or [])}
+        self._linhas_nota: dict[str, list[dict]] = {}            # uma nota pode ter várias linhas (Aurora: Base e Plus)
+        for n in notas or []:
+            self._linhas_nota.setdefault(n["nota_id"], []).append(n)
         self.clausulas = carregar_clausulas() if clausulas is None else clausulas
         self.calculos: dict[str, Calculo] = {}
         self.extras: dict[str, tuple[str | None, Callable[[], dict]]] = {}   # ref -> (org, carga)
@@ -105,7 +108,7 @@ class Rastreador:
             l = self._lotes.get(ident)
             return {ix.por_cliente[l.cliente]} if l and l.cliente in ix.por_cliente else set()
         if tipo == "nota":
-            n = self.notas.get(ident)
+            n = self.notas.get(ident.partition("#")[0])
             return {ix.por_cliente[n["cliente"]]} if n and n["cliente"] in ix.por_cliente else set()
         return set()
 
@@ -248,10 +251,23 @@ class Rastreador:
                 "links": []}
 
     def _r_nota(self, ident, **_):
-        n = self.notas.get(ident)
-        if n is None:
+        """`nota:NF` ou `nota:NF#chave` (a chave da linha conciliada: Base/Plus, CNPJ com '-' no lugar de '/').
+        Nota de uma linha devolve a linha; de várias, os dados da nota e os itens (antes do D3 só a última
+        linha aparecia e `nota:NF#Base` não resolvia)."""
+        nid, _, chave = ident.partition("#")
+        linhas = self._linhas_nota.get(nid, [])
+        if chave:
+            linhas = [n for n in linhas if n["cnpj_tomador"].replace("/", "-") == chave
+                      or (chave in ("Base", "Plus") and chave in n["item"])]
+        if not linhas:
             raise RefDesconhecida(f"nota {ident}")
-        return {**n, "links": []}
+        if len(linhas) == 1:
+            return {**linhas[0], "links": []}
+        cab = {k: linhas[0][k] for k in ("nota_id", "cliente", "competencia", "data_emissao", "contagem_em",
+                                         "observacao") if k in linhas[0]}
+        itens = [{k: n.get(k) for k in ("item", "base_calculo", "quantidade", "valor_unitario", "valor_item",
+                                        "cnpj_tomador")} for n in linhas]
+        return {**cab, "itens": itens, "links": []}
 
 
 

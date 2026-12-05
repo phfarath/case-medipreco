@@ -58,6 +58,8 @@ SCHEMAS: dict[str, dict] = {
     "nota": {"ref": FOLHA, "tipo": FOLHA, "nota_id": FOLHA, "cliente": FOLHA, "competencia": FOLHA,
              "data_emissao": FOLHA, "contagem_em": FOLHA, "item": FOLHA, "base_calculo": FOLHA,
              "quantidade": FOLHA, "valor_unitario": FOLHA, "valor_item": FOLHA, "observacao": FOLHA,
+             "itens": [{"item": FOLHA, "base_calculo": FOLHA, "quantidade": FOLHA, "valor_unitario": FOLHA,
+                        "valor_item": FOLHA}],
              "links": FOLHA},
     # linha conciliada e cada um dos seus componentes compartilham o prefixo componente:
     "componente": {"ref": FOLHA, "tipo": FOLHA, "cliente": FOLHA, "competencia": FOLHA, "nota": FOLHA,
