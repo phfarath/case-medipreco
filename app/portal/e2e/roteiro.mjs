@@ -124,6 +124,9 @@ try {
   await passo('7. de volta ao RH: sem projeção, só o apurado; a conversa foi encerrada com a explicação', async () => {
     await rh.reload();
     await ve(rh, "Apurado até hoje");
+    await ve(rh, "R$");
+    // a projeção só existia por causa do arquivo anulado: tem que sumir da tela, não só da API
+    await rh.getByText("Projeção com arquivos em análise").waitFor({ state: "detached", timeout: 10_000 });
     await foto(rh, "rh-delta-depois");
   });
 
@@ -165,8 +168,16 @@ try {
     await foto(op, "op-janela-fechamento");
   });
 
-  // 12. celular: o workspace precisa caber em 390 px sem rolagem lateral
-  await passo('12. celular: o workspace precisa caber em 390 px sem rolagem lateral', async () => {
+  // 12. relógio do agente: o agendador roda sozinho (ninguém clicou em "Rodar agora" neste roteiro)
+  await passo('12. relógio do agente: o agendador já rodou sozinho e mostra a última execução', async () => {
+    await aba(op, "Fila de trabalho");
+    await ve(op, "Agendador ligado");
+    await op.getByText(/Execuções: [1-9]/).first().waitFor({ timeout: 15_000 });
+    await foto(op, "op-relogio-do-agente");
+  });
+
+  // 13. celular: o workspace precisa caber em 390 px sem rolagem lateral
+  await passo('13. celular: o workspace precisa caber em 390 px sem rolagem lateral', async () => {
     cel = await entrar("RH Delta", 390);
     const larga = await cel.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     await foto(cel, "rh-delta-celular");
