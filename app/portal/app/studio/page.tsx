@@ -10,7 +10,7 @@ import { useUsuario } from "@/lib/sessao";
 import {
   CENARIOS_PAGAMENTO, type Ajuste, type Atividade, type CenarioPagamento, type ChamadaAgente, type Divergencia, type Fatura,
   type Fechamento, type Janela, type Metricas, type Operacao, type Pendencia, type RespostaRetroativo,
-  type ResultadoTick, type Simulacao, type Usuario,
+  type ExecucaoTick, type ResultadoTick, type Simulacao, type StatusAgendador, type Usuario,
 } from "@/lib/tipos";
 
 // Studio da Medipreço. Tudo é proposto por identificadores; nenhum campo de valor em dinheiro existe aqui.
@@ -75,6 +75,7 @@ function Fila({ org, versao, mudou, abrir, papel }: Ctx) {
   const pend = useCarga(() => api<Pendencia[]>("/api/pendencias").then((xs) => xs.filter((p) => p.org_id === org)), [org, versao]);
   const tick = useAcao();
   const [resTick, setResTick] = useState<ResultadoTick | null>(null);
+  const relogio = useCarga(() => api<StatusAgendador>("/api/studio/agente/agendador"), [versao]);
   const [liberar, setLiberar] = useState<string | null>(null);
 
   return (
@@ -83,11 +84,21 @@ function Fila({ org, versao, mudou, abrir, papel }: Ctx) {
         <div className="painel">
           <div className="topo">
             <div><h2>Relógio do agente</h2>
-              <p className="mudo">Em produção um agendador chama isto; aqui dá para disparar à mão. Roda os fluxos por prazo:
-                lembrete ao RH depois de 24 h sem resposta, escalonamento 2 dias antes da janela e aviso de pré-fechamento.</p></div>
-            <Botao onClick={async () => { const r = await tick.rodar(() => api<ResultadoTick>("/api/studio/agente/tick", { body: {} })); if (r) { setResTick(r); mudou(); } }}
+              <p className="mudo">Roda sozinho, sem ninguém pedir: lembrete ao RH depois de 24 h sem resposta, escalonamento
+                2 dias antes da janela e aviso de pré-fechamento. Cada aviso tem chave única, então rodar de novo não duplica.</p></div>
+            <Botao onClick={async () => {
+                     const r = await tick.rodar(() => api<ExecucaoTick>("/api/studio/agente/tick", { body: {} }));
+                     if (r?.resultado) { setResTick(r.resultado); mudou(); }
+                   }}
                    rodando={tick.rodando}>Rodar agora</Botao>
           </div>
+          <Estado c={relogio}>{(st) => (
+            <p className="mudo" role="status">
+              {st.ativo ? `Agendador ligado: a cada ${st.intervalo_segundos} s.` : "Agendador desligado neste ambiente (só à mão)."}
+              {" "}Execuções: {st.execucoes}{st.ultima_fim ? ` · última em ${dataHora(st.ultima_fim)} (${st.ultima_origem === "manual" ? "à mão" : "agendador"})` : ""}
+              {st.ultimo_erro ? ` · último erro: ${st.ultimo_erro}` : ""}
+            </p>
+          )}</Estado>
           {tick.erro && <Erro texto={tick.erro} />}
           {resTick && <p className="mudo" role="status">Lembretes: {resTick.lembretes.length} · escalonados: {resTick.escalonados.length} · avisos de pré-fechamento: {resTick.previas.length}</p>}
         </div>

@@ -435,6 +435,12 @@ export type ChamadaAgente = {
 };
 
 export type ResultadoTick = { lembretes: string[]; escalonados: string[]; previas: string[] };
+export type ExecucaoTick = { executado: boolean; origem?: string; resultado: ResultadoTick | null; erro?: string | null; motivo?: string };
+export type StatusAgendador = {
+  ativo: boolean; intervalo_segundos: number; execucoes: number; puladas: number;
+  ultima_inicio: string | null; ultima_fim: string | null; ultima_origem: string | null;
+  ultimo_resultado: ResultadoTick | null; ultimo_erro: string | null;
+};
 
 /** Árvore genérica da memória de cálculo: o portal só navega, não interpreta. */
 export type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
