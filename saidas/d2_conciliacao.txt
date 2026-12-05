@@ -1,0 +1,209 @@
+D2: conciliação das 28 linhas de nota (hipóteses padrão), conferida linha a linha com scripts/06
+
+linha | C | E_exec | D_metodo | D_janela | (R_emis) | D_retro | (R_hoje) | componentes objetivos | ref
+Aurora Logís 2026-08     Base NF-01194 |    5235.00 |      0.00 |      0.00 |      0.00 | (  5235.00) |      0.00 | (  5235.00) | - | componente:NF-01194/Base
+Aurora Logís 2026-08     Plus NF-01194 |    2124.00 |      0.00 |      0.00 |      0.00 | (  2124.00) |      0.00 | (  2124.00) | - | componente:NF-01194/Plus
+Aurora Logís 2026-09     Base NF-01250 |    5257.50 |      0.00 |      0.00 |     15.00 | (  5272.50) |      0.00 | (  5272.50) | D_janela | componente:NF-01250/Base
+Aurora Logís 2026-09     Plus NF-01250 |    2124.00 |      0.00 |      0.00 |      0.00 | (  2124.00) |      0.00 | (  2124.00) | - | componente:NF-01250/Plus
+Aurora Logís 2026-10     Base NF-01306 |    4110.00 |      0.00 |      0.00 |    -37.50 | (  4072.50) |      0.00 | (  4072.50) | - | componente:NF-01306/Base
+Aurora Logís 2026-10     Plus NF-01306 |    2268.00 |      0.00 |      0.00 |   -108.00 | (  2160.00) |      0.00 | (  2160.00) | D_janela | componente:NF-01306/Plus
+Bravo Tecnol 2026-08     nota NF-01180 |    4815.00 |      0.00 |      0.00 |      0.00 | (  4815.00) |      0.00 | (  4815.00) | - | componente:NF-01180/nota
+Bravo Tecnol 2026-09     nota NF-01187 |    7485.00 |  -2505.00 |      0.00 |     15.00 | (  4995.00) |     15.00 | (  5010.00) | E_exec,D_janela,D_retro | componente:NF-01187/nota
+Bravo Tecnol 2026-10     nota NF-01243 |    5055.00 |      0.00 |      0.00 |    -15.00 | (  5040.00) |      0.00 | (  5040.00) | - | componente:NF-01243/nota
+Bravo Tecnol 2026-11     nota NF-01299 |    5205.00 |      0.00 |      0.00 |     15.00 | (  5220.00) |      0.00 | (  5220.00) | D_janela | componente:NF-01299/nota
+Delta Benefí 2026-08     nota NF-01201 |   45459.00 |      0.00 |      0.00 |      0.00 | ( 45459.00) |   2061.00 | ( 47520.00) | D_retro | componente:NF-01201/nota
+Delta Benefí 2026-09     nota NF-01257 |   49410.00 |      0.00 |    180.00 |      0.00 | ( 49590.00) |  -3555.00 | ( 46035.00) | - | componente:NF-01257/nota
+Delta Benefí 2026-10     nota NF-01313 |   48920.00 |      0.00 |    210.00 |      0.00 | ( 49130.00) |  -3635.00 | ( 45495.00) | - | componente:NF-01313/nota
+Estrela Indú 2026-08     nota NF-01208 |    4778.50 |      0.00 |      0.00 |      0.00 | (  4778.50) |     -9.50 | (  4769.00) | D_retro | componente:NF-01208/nota
+Estrela Indú 2026-09     nota NF-01264 |    4835.50 |      0.00 |      0.00 |      0.00 | (  4835.50) |     38.00 | (  4873.50) | - | componente:NF-01264/nota
+Estrela Indú 2026-10     nota NF-01320 |    4845.00 |      0.00 |      0.00 |      0.00 | (  4845.00) |    -95.00 | (  4750.00) | D_retro | componente:NF-01320/nota
+Faro Serviço 2026-08     nota NF-01215 |    2926.00 |      0.00 |     -4.61 |     -1.78 | (  2919.61) |      0.71 | (  2920.32) | - | componente:NF-01215/nota
+Faro Serviço 2026-09     nota NF-01271 |    2838.00 |      0.00 |      4.77 |      0.00 | (  2842.77) |      0.00 | (  2842.77) | - | componente:NF-01271/nota
+Faro Serviço 2026-10     nota NF-01327 |    2871.00 |      0.00 |     -1.42 |      5.32 | (  2874.90) |      1.07 | (  2875.97) | - | componente:NF-01327/nota
+Grupo Cedro  2026-08 /0001-95 NF-01222 |    3448.00 |      0.00 |    120.00 |      0.00 | (  3568.00) |      0.00 | (  3568.00) | D_metodo | componente:NF-01222/33.718.402-0001-95
+Grupo Cedro  2026-08 /0001-32 NF-01229 |    2912.00 |      0.00 |     72.00 |      0.00 | (  2984.00) |      0.00 | (  2984.00) | D_metodo | componente:NF-01229/33.722.817-0001-32
+Grupo Cedro  2026-08 /0001-70 NF-01236 |    1384.00 |      0.00 |     40.00 |      0.00 | (  1424.00) |      0.00 | (  1424.00) | - | componente:NF-01236/33.727.529-0001-70
+Grupo Cedro  2026-09 /0001-95 NF-01278 |    3440.00 |      0.00 |     -8.00 |      0.00 | (  3432.00) |      0.00 | (  3432.00) | - | componente:NF-01278/33.718.402-0001-95
+Grupo Cedro  2026-09 /0001-32 NF-01285 |    2856.00 |      0.00 |     32.00 |      0.00 | (  2888.00) |      0.00 | (  2888.00) | - | componente:NF-01285/33.722.817-0001-32
+Grupo Cedro  2026-09 /0001-70 NF-01292 |    1392.00 |      0.00 |      8.00 |      0.00 | (  1400.00) |      0.00 | (  1400.00) | - | componente:NF-01292/33.727.529-0001-70
+Grupo Cedro  2026-10 /0001-95 NF-01334 |    3352.00 |      0.00 |     24.00 |      0.00 | (  3376.00) |      0.00 | (  3376.00) | - | componente:NF-01334/33.718.402-0001-95
+Grupo Cedro  2026-10 /0001-32 NF-01341 |    1840.00 |      0.00 |   1024.00 |      0.00 | (  2864.00) |      0.00 | (  2864.00) | - | componente:NF-01341/33.722.817-0001-32
+Grupo Cedro  2026-10 /0001-70 NF-01348 |    2376.00 |      0.00 |   -920.00 |      0.00 | (  1456.00) |      0.00 | (  1456.00) | - | componente:NF-01348/33.727.529-0001-70
+
+AGREGADO: componente | líquido | a cobrar | a devolver | bruto | linhas afetadas
+E_exec        |   -2505.00 |      0.00 |   -2505.00 |   2505.00 | 1
+D_metodo      |     780.74 |   1714.77 |    -934.03 |   2648.80 | 14
+D_janela      |    -111.96 |     50.32 |    -162.28 |    212.60 | 8
+D_retro       |   -5178.72 |   2115.78 |   -7294.50 |   9410.28 | 9
+total_emissao |   -1836.22 |   1748.67 |   -3584.89 |   5333.56 | 20
+total_hoje    |   -7014.94 |   3458.74 |  -10473.68 |  13932.42 | 24
+Σ cobrado 233561.50 | Σ R_emis 231725.28 | Σ R_hoje 226546.56
+
+Componentes objetivos (mesmo valor em toda a grade de hipóteses que afeta a linha):
+  componente:NF-01250/Base/D_janela: 15.00 -> janela entre a contagem e a emissão: escolha de processo
+  componente:NF-01306/Plus/D_janela: -108.00 -> janela entre a contagem e a emissão: escolha de processo
+  componente:NF-01187/nota/E_exec: -2505.00 -> erro de execução: corrigir
+  componente:NF-01187/nota/D_janela: 15.00 -> janela entre a contagem e a emissão: escolha de processo
+  componente:NF-01187/nota/D_retro: 15.00 -> retroativo: ajuste posterior, não é erro
+  componente:NF-01299/nota/D_janela: 15.00 -> janela entre a contagem e a emissão: escolha de processo
+  componente:NF-01201/nota/D_retro: 2061.00 -> retroativo: ajuste posterior, não é erro
+  componente:NF-01208/nota/D_retro: -9.50 -> retroativo: ajuste posterior, não é erro
+  componente:NF-01320/nota/D_retro: -95.00 -> retroativo: ajuste posterior, não é erro
+  componente:NF-01222/33.718.402-0001-95/D_metodo: 120.00 -> diferença de método: decisão de produto ou contrato
+  componente:NF-01229/33.722.817-0001-32/D_metodo: 72.00 -> diferença de método: decisão de produto ou contrato
+
+Navegação: componente:NF-01313/nota/D_retro -> linha:804fd47d0e6e1009/L1 (versão para o agente, pessoas opacas)
+{
+ "linha": {
+  "ref": "linha:804fd47d0e6e1009/L1",
+  "cliente": "Delta Benefícios",
+  "competencia": "2026-10",
+  "item": "Mensalidade",
+  "quantidade": "5055",
+  "valor": "45495.00",
+  "definitiva": false,
+  "hipoteses": [
+   "saida",
+   "faixa"
+  ]
+ },
+ "passos": [
+  {
+   "texto": "cl. 7.2: vidas com ao menos 1 dia ativo entre 2026-10-01 e 2026-10-31 = 5055",
+   "clausulas": [
+    {
+     "ref": "clausula:CT-DELTA@v1#7.2",
+     "tipo": "clausula",
+     "numero": "7.2",
+     "titulo": "DA REMUNERAÇÃO",
+     "texto": "Será devida a mensalidade integral de toda vida que tenha permanecido ativa por ao menos 1 (um) dia no mês de referência, independentemente da data de inclusão ou de exclusão.",
+     "numero_contrato": "MP-2025-006",
+     "arquivo": "delta-beneficios.pdf",
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": [
+      "parametro:CT-DELTA@v1/presenca_minima_dias"
+     ]
+    }
+   ],
+   "parametros": [
+    {
+     "ref": "parametro:CT-DELTA@v1/presenca_minima_dias",
+     "tipo": "parametro",
+     "nome": "presenca_minima_dias",
+     "valor": 1,
+     "status": "confirmado",
+     "fonte": "cl. 7.2 (mensalidade cheia com 1 dia ativo)",
+     "clausulas": [
+      "clausula:CT-DELTA@v1#7.2"
+     ],
+     "alternativas": null,
+     "nota": null,
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": [
+      "clausula:CT-DELTA@v1#7.2"
+     ]
+    },
+    {
+     "ref": "parametro:CT-DELTA@v1/saida",
+     "tipo": "parametro",
+     "nome": "saida",
+     "valor": "inclusiva",
+     "status": "hipotese",
+     "fonte": "nenhuma cláusula define",
+     "clausulas": [],
+     "alternativas": [
+      "inclusiva",
+      "exclusiva"
+     ],
+     "nota": "Saída informada no dia de apuração ainda conta como ativa naquele dia.",
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": []
+    }
+   ]
+  },
+  {
+   "texto": "cl. 7.1: 5055 vidas na faixa de R$ 9,00 (todas as vidas no preço da faixa) = R$ 45.495,00",
+   "clausulas": [
+    {
+     "ref": "clausula:CT-DELTA@v1#7.1",
+     "tipo": "clausula",
+     "numero": "7.1",
+     "titulo": "DA REMUNERAÇÃO",
+     "texto": "A PARCEIRA pagará mensalmente à MEDIPREÇO o valor por vida previsto na tabela abaixo, conforme a quantidade de vidas: Quantidade de vidas Valor por vida Até 5.000 R$ 10,00 De 5.001 a 10.000 R$ 9,00 Acima de 10.000 R$ 8,00",
+     "numero_contrato": "MP-2025-006",
+     "arquivo": "delta-beneficios.pdf",
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": [
+      "parametro:CT-DELTA@v1/faixa",
+      "parametro:CT-DELTA@v1/faixas"
+     ]
+    }
+   ],
+   "parametros": [
+    {
+     "ref": "parametro:CT-DELTA@v1/faixas",
+     "tipo": "parametro",
+     "nome": "faixas",
+     "valor": [
+      {
+       "ate": 5000,
+       "preco": "10.00"
+      },
+      {
+       "ate": 10000,
+       "preco": "9.00"
+      },
+      {
+       "ate": null,
+       "preco": "8.00"
+      }
+     ],
+     "status": "confirmado",
+     "fonte": "cl. 7.1",
+     "clausulas": [
+      "clausula:CT-DELTA@v1#7.1"
+     ],
+     "alternativas": null,
+     "nota": null,
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": [
+      "clausula:CT-DELTA@v1#7.1"
+     ]
+    },
+    {
+     "ref": "parametro:CT-DELTA@v1/faixa",
+     "tipo": "parametro",
+     "nome": "faixa",
+     "valor": "volume",
+     "status": "hipotese",
+     "fonte": "cl. 7.1 não diz se a faixa vale para todas as vidas ou só para as que excedem",
+     "clausulas": [
+      "clausula:CT-DELTA@v1#7.1"
+     ],
+     "alternativas": [
+      "volume",
+      "progressiva"
+     ],
+     "nota": "Por volume, 5.001 vidas custam menos que 5.000 (degrau).",
+     "contrato": "contrato:CT-DELTA@v1",
+     "links": [
+      "clausula:CT-DELTA@v1#7.1"
+     ]
+    }
+   ]
+  }
+ ],
+ "vidas": {
+  "total": 5055,
+  "amostra": [
+   {
+    "pessoa": "opaca:b89933d9638def2f",
+    "tipo_pessoa": "titular",
+    "peso": "1",
+    "motivo": "31 dia(s) ativo(s) em 10/2026",
+    "vinculos": [
+     {
+      "cnpj": "60.184.533/0001-10",
+      "inicio": "2025-04-24",
+      "fim": null,
+      "plano": "Padrão"

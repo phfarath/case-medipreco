@@ -1,0 +1,69 @@
+D2: fechamento congelado, ajustes com aprovação humana e compensação da Bravo (conferido com scripts/07)
+
+FCH-CT-DELTA-2026-10-v1: aprovado, total 49130.00, hipóteses assinadas {'faixa': 'volume', 'saida': 'inclusiva'}
+  hash_entrada c4e71ba23b3dffea… hash_resultado c26022d6ed24c133… hash_memoria 68f38722a649856d…
+  reproduzido com a mesma base: {'fechamento_id': 'FCH-CT-DELTA-2026-10-v1', 'ok': True, 'hash_entrada': ['c4e71ba23b3dffeae544bbbb46f18affa3d0dd7cdc3423c30f7253ab9f9d76ec', 'c4e71ba23b3dffeae544bbbb46f18affa3d0dd7cdc3423c30f7253ab9f9d76ec'], 'hash_resultado': ['c26022d6ed24c1330f847900e34a50bd2b860b4424250b693569df94b137ac51', 'c26022d6ed24c1330f847900e34a50bd2b860b4424250b693569df94b137ac51'], 'hash_memoria': ['68f38722a649856d9e5529a29549d608abb736010932205721e6ea21fc6a76a9', '68f38722a649856d9e5529a29549d608abb736010932205721e6ea21fc6a76a9'], 'diferenca_total': '0.00'}
+AJ-2026-10-0001 (retro): -3635.00 | retroativo sobre FCH-CT-DELTA-2026-10-v1: conhecimento até 2026-11-13 00:00 | hipóteses {'faixa': 'volume', 'saida': 'inclusiva'}
+  de novo com o mesmo conhecimento: AJ-2026-10-0001
+  calcular de novo hoje: 45495.00
+
+Bravo 2026-09 (NF-01187):
+  AJ-2026-09-0002 (exec): -2490.00 | correção do adiantamento da NF-01187: devido 333 contra cobrado 499 titulares (cl. 4.3)
+  AJ-2026-09-0003 (4.4): 45.00 | compensação cl. 4.4: efetivo 336 − devido 333 titulares
+  repetir a proposta devolve ['AJ-2026-09-0002', 'AJ-2026-09-0003']
+  saldo -2445.00 (scripts/07: -2445.00; dupla devolução seria -4935.00)
+
+Ajuste visto pelo rastreador:
+{
+ "ref": "ajuste:AJ-2026-09-0002",
+ "tipo": "ajuste",
+ "id": "AJ-2026-09-0002",
+ "contrato_id": "CT-BRAVO",
+ "cliente": "Bravo Tecnologia",
+ "competencia_origem": "2026-09",
+ "competencia_destino": "2026-12",
+ "componente": "exec",
+ "motivo": "correção do adiantamento da NF-01187: devido 333 contra cobrado 499 titulares (cl. 4.3)",
+ "valor": "-2490.00",
+ "status": "aplicado",
+ "idempotency_key": "CT-BRAVO:2026-09:exec:correcao_adiantamento",
+ "fechamento_origem": null,
+ "evidencias": {
+  "refs": [
+   "nota:NF-01187"
+  ],
+  "explicacao": [
+   "cl. 4.3: devido = titulares ativos em 2026-08-26 sabidos até 2026-08-27 00:00 = 333",
+   "nota antecipada cobrou 499",
+   "cl. 4.4: efetivo (dia26, hipótese) sabido até 2026-10-27 00:00 = 336",
+   "compensação 4.4 R$ 45,00 + correção de erro R$ -2.490,00 = R$ -2.445,00"
+  ],
+  "devido": 333,
+  "cobrado": 499,
+  "efetivo": "336",
+  "preco": "15.00"
+ },
+ "hipoteses": {
+  "corte": "dia26",
+  "saida": "inclusiva"
+ },
+ "proposto_por": "operacao",
+ "proposto_em": "2026-12-05T09:03:00",
+ "nota_destino": "NF-nova-bravo",
+ "aplicado_em": "2026-12-05T09:07:00",
+ "decisao": {
+  "id": "APR-AJ-2026-09-0002",
+  "acao": "decidir_ajuste",
+  "entidade_ref": "ajuste:AJ-2026-09-0002",
+  "solicitado_por": "operacao",
+  "aprovado_por": "financeiro",
+  "decidido_em": "2026-12-05T09:05:00",
+  "decisao": "aprovado",
+  "motivo": null
+ },
+ "links": [
+  "nota:NF-01187"
+ ]
+}
+
+Conferência: OK, tudo bate com os scripts de investigação
