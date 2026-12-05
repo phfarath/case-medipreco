@@ -656,3 +656,89 @@ Evite commit únicos também, faça commits atômicos seguindo padrões de comit
 - **DR-2 atualizada:** o PH autorizou subir `input/` porque o repositório é privado. Se o repositório um dia ficar público, `input/` precisa sair antes (e do histórico).
 - **DR-4:** commits atômicos, um propósito por commit, mensagem no padrão Conventional Commits (`tipo(escopo): descrição`, tipos `feat`, `fix`, `test`, `docs`, `chore`, `refactor`), descrição em português.
 - **FATO:** o primeiro commit de conteúdo (`7034ec0`) juntou tudo num commit só, antes dessa regra. Reescrevê-lo exigiria force push no `main`. O PH decidiu manter (05/12 10:57 BRT: "Não precisa, vamos fazer isso daqui pra frente apenas"); a regra vale só para os commits seguintes.
+
+# Etapa D2 (05/12/2026): memória de cálculo, conciliação, fechamentos e ajustes
+
+## Prompt 7 do PH (05/12/2026 11:04 BRT, na íntegra)
+
+```
+Sim, vamos começar com o D2 agora que eu vi o D1 e está OK GitHub
+
+Para o ele, siga as decisões do refinamento v2, priorizando:
+• Memória de cálculo estruturada, detalhada e rastreável.
+• Decomposição das divergências em execução, método, janela e retroativo.
+• Reconciliação financeira com divergências brutas e líquidas.
+• Fechamentos congelados, versionados e reproduzíveis.
+• Ajustes retroativos com aprovação humana e idempotência.
+• Compensações da Bravo sem dupla devolução.
+• Separação explícita entre hipóteses e regras contratuais confirmadas.
+• Referências estruturadas que posteriormente serão utilizadas pelas ferramentas do agente e pelo portal.
+
+Quero que a memória de cálculo seja projetada pensando também na experiência do D3 e na integração agêntica do D4.
+Precisamos conseguir navegar da cobrança até a cláusula, os parâmetros, os beneficiários e os eventos que fundamentaram o valor.
+
+Mantenha os testes independentes, preserve os resultados do D1, atualize o diário do processo e faça commits atômicos seguindo Conventional Commits.
+
+Valide os resultados contra os scripts de investigação e não declare o D2 concluído sem executar os testes.
+```
+
+Lido como: o D1 está aprovado; o D2 segue as decisões do v2 (seções 1.3, 3, 5, 6 e 9) e as hipóteses-padrão já aceitas no D1.
+
+## O que a IA fez nesta etapa
+
+| Passo | O que foi feito | Onde | Como foi verificado |
+|---|---|---|---|
+| D2.1 | Extraiu o texto literal das cláusulas dos 6 PDFs para um catálogo por contrato e versão | `app/ferramentas/extrair_clausulas.py`, `app/contratos/clausulas/` | cada `fonte` de parâmetro dos YAML aponta para uma cláusula que existe no catálogo (teste) |
+| D2.2 | Estruturou a memória de cálculo: passos com cláusulas, parâmetros e linhas; parâmetros usados com status, fonte e alternativas; vidas (fundamentos) com vínculos e eventos de início e fim | `app/billing/core/memoria.py`, `motor.py` | a soma dos pesos das vidas fecha com a quantidade de cada linha (exceto linha pelo mínimo contratual, que cita `minimo_vidas`); valores do D1 inalterados |
+| D2.3 | Criou referências `tipo:id` e um rastreador que resolve cada uma e monta o caminho cobrança → cláusula → parâmetro → vida → evento → lote, com paginação e versão opaca para o agente | `app/billing/rastreio.py` | testes de navegação; a versão para o agente não contém nenhum id de pessoa nem de evento |
+| D2.4 | Refez a conciliação v2 sobre o motor novo: execução, método, janela e retroativo por linha, faixa por hipótese, componente objetivo, agregados líquido e bruto, por cliente | `app/billing/conciliacao/` | as 28 linhas batem centavo a centavo com `saidas/conciliacao_v2.json` (script 06) |
+| D2.5 | Fechamento congelado em SQLite: proposta idempotente, nova versão com motivo, aprovação por outra pessoa assinando as hipóteses, três hashes, reprodução, triggers de imutabilidade | `app/billing/fechamento/` | 14 testes, inclusive tentativa de alterar ou apagar direto no banco |
+| D2.6 | Ajustes com estados proposto → aprovado → aplicado (ou rejeitado), chave de idempotência, retroativo sobre fechamento aprovado e as duas parcelas da Bravo | `app/billing/ajustes/` | 20 testes; Bravo setembro −R$ 2.445 (script 07), não −R$ 4.935 |
+| D2.7 | Script que gera as saídas do D2 e confere tudo contra os scripts 06 e 07, saindo com erro se algo divergir | `app/rodar_d2.py` → `saidas/d2_conciliacao.txt`, `saidas/d2_fechamento_ajustes.txt` | "Conferência: OK"; os scripts 06 e 07 foram rodados de novo e regeraram as mesmas saídas |
+| D2.8 | Rodou a suíte inteira | pytest | **710 testes verdes** (632 do D1 intactos + 21 memória + 23 conciliação + 14 fechamento + 20 ajustes) |
+
+## Fatos, hipóteses e decisões novos
+
+**FATOS**
+- Conciliação no motor novo, igual ao script 06 em todas as 28 linhas (P, R_corte, R_emis, R_hoje e os quatro componentes):
+
+  | Componente | Líquido | Bruto | Linhas afetadas |
+  |---|---:|---:|---:|
+  | Execução | −R$ 2.505,00 | R$ 2.505,00 | 1 |
+  | Método | +R$ 780,74 | R$ 2.648,80 | 14 |
+  | Janela | −R$ 111,96 | R$ 212,60 | 8 |
+  | Retroativo | −R$ 5.178,72 | R$ 9.410,28 | 9 |
+  | Total na emissão | −R$ 1.836,22 | R$ 5.333,56 | 20 |
+  | Total hoje | −R$ 7.014,94 | R$ 13.932,42 | 24 |
+
+  Σ cobrado R$ 233.561,50; Σ R_emis R$ 231.725,28; Σ R_hoje R$ 226.546,56.
+- As faixas por hipótese diferem do v2 em dois pontos, ambos explicados: na Delta a anulação já é fato aprovado no D1 (DA-2), então as faixas ficam dentro das do v2; na Faro a hipótese explicitada no D1 (`arredondamento`) mexe em até R$ 0,03.
+- Por isso há um componente objetivo novo: NF-01201 (Delta, agosto), retroativo de +R$ 2.061. No v2 ele variava até R$ 7.461 porque a anulação ainda era hipótese.
+- Delta outubro congelado com o conhecimento da emissão (02/11): R$ 49.130,00. Com o conhecimento da extração, o retroativo proposto é −R$ 3.635,00, igual ao componente retroativo da NF-01313 na conciliação.
+- Bravo setembro: correção do adiantamento −R$ 2.490 (devido 333, cobrado 499) e compensação 4.4 +R$ 45 (efetivo 336). Soma −R$ 2.445 = (efetivo − cobrado) × preço. O erro de execução da conciliação (−R$ 2.505) mede o mesmo erro contra a foto de 26/08 09:00 (332); os R$ 15 de diferença são janela e retroativo da foto, que a 4.4 absorve.
+- A suíte passou de cerca de 8 s para cerca de 49 s, por causa das vidas na memória e da conciliação com grade. A conciliação real passou a ser calculada uma vez por sessão de testes.
+
+**HIPÓTESES**
+- Um ajuste entra numa nota de competência posterior à de origem. Os contratos não dizem como o ajuste é faturado; isso precisa ser confirmado com a Medipreço.
+- Na Bravo, retroativo e janela sobre a foto do dia 26 não geram ajuste separado porque a cl. 4.4 já compensa pelo efetivo. É a leitura do v2 (seção 1.3, DA-14), não uma confirmação da Medipreço.
+- Os papéis "operação propõe" e "financeiro aprova" nos exemplos são marcadores. A base não diz quem aprova o quê; o código só exige que sejam pessoas diferentes.
+- O sal das referências opacas é um valor de desenvolvimento; em produção vem de um cofre de segredos.
+
+**DECISÕES**
+- D2-1: a memória de cálculo é dado, não texto. Cada linha tem passos (com cláusulas e parâmetros), parâmetros usados (valor, status `confirmado` ou `hipotese`, fonte, alternativas), as hipóteses que a afetam e as vidas que a fundamentam. O texto corrido do D1 continua existindo para leitura humana.
+- D2-2: toda entidade tem referência `tipo:id` (contrato, cláusula, parâmetro, cálculo, linha, pessoa, evento, lote, nota, componente, fechamento, ajuste). Portal (D3) e ferramentas do agente (D4) navegam pelo mesmo rastreador.
+- D2-3: o agente nunca recebe id de pessoa nem de evento, só referência opaca (HMAC) que o servidor resolve. Motivo: LGPD, ids pseudonimizados continuam sendo dado pessoal.
+- D2-4: um componente é objetivo quando dá o mesmo valor em toda a grade das hipóteses que a própria memória diz afetar aquela linha. Só componente objetivo vira ajuste definitivo; os outros levam as hipóteses junto.
+- D2-5: fechamento aprovado é imutável (trigger no banco); diferença posterior vira ajuste, nunca edição. Aprovar exige outra pessoa e a assinatura exata das hipóteses usadas.
+- D2-6: ajuste tem chave de idempotência por contrato, competência, componente e origem. Repetir a proposta devolve o mesmo ajuste; mesma chave com outro valor é conflito. Aplicar na mesma nota de novo não faz nada; em outra nota é conflito.
+- D2-7: na Bravo só existem duas chaves por competência, correção do adiantamento e compensação 4.4. O erro de execução vindo da conciliação é recusado, porque seria o mesmo dinheiro devolvido duas vezes.
+- D2-8: o retroativo sobre um fechamento desconta todos os retroativos já ativos da competência, de qualquer origem; a conciliação recusa propor retroativo de uma competência que já tem retroativo de outra origem. Assim o retroativo da nota e o do fechamento não se somam.
+- D2-9: o motor ganhou `detalhar=False` para as grades de hipóteses, que não precisam da lista de vidas.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA escreveu o código, os testes e este registro. Os números vêm do motor e foram conferidos contra os scripts de investigação do v2 por `rodar_d2.py`, que falha se qualquer valor divergir. As decisões que dependem de pessoa (anular lote, aprovar fechamento, aprovar ajuste) continuam sendo de pessoas: o código só registra quem pediu e quem aprovou e recusa a mesma pessoa nos dois papéis.
+
+## Próxima etapa
+
+D3 do plano: API e portal sobre o rastreador (navegação cobrança → cláusula → vidas → eventos, fila de ajustes para aprovação, fechamento por competência).
