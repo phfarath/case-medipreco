@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Botao, Erro, Estado, Selo, SeloStatus, useAcao, useCarga } from "@/components/ui";
 import { api, dataHora } from "@/lib/api";
 import {
-  ehDaOperacao, type Conversa, type ConversaResumo, type EventoTrilha, type Mensagem, type RespostaMensagem, type Usuario,
+  ehDaOperacao, type MensagemOperacao, type Conversa, type ConversaResumo, type EventoTrilha, type Mensagem, type RespostaMensagem, type Usuario,
 } from "@/lib/tipos";
 
 export function Conversas({ org, usuario, versao, mudou, abrirRef }: {
@@ -117,6 +117,19 @@ function Fio({ cid, usuario, versao, mudou, abrirRef }: {
   );
 }
 
+// Revisão do D4, ponto 4: em cada mensagem, a operação vê se houve IA ou só código.
+function origem(m: MensagemOperacao): { texto: string; ia: boolean } | null {
+  const d = m.dados ?? {};
+  if (m.autor_tipo === "cliente" && d.metodo) {
+    if (d.metodo === "regras") return { texto: "intenção por regras (código, sem IA)", ia: false };
+    if (d.metodo === "jev") return { texto: "intenção pelo Jev", ia: true };
+    return { texto: `intenção por IA (${d.metodo.replace("llm:", "")})`, ia: true };
+  }
+  if (d.redacao === "template") return { texto: "texto de template com números do código (sem IA)", ia: false };
+  if (d.redacao) return { texto: `tom reescrito por IA (${d.redacao.replace("llm:", "")}), números e sentido conferidos pelo verificador`, ia: true };
+  return null;
+}
+
 const QUEM: Record<string, string> = { agente: "Medipreço (assistente)", operacao: "Medipreço (equipe)", cliente: "Você", sistema: "Sistema" };
 
 function Balao({ m }: { m: Mensagem }) {
@@ -129,7 +142,7 @@ function Balao({ m }: { m: Mensagem }) {
         {ehDaOperacao(m) && m.intencao && <> · intenção <strong>{m.intencao}</strong>{m.confianca !== null ? ` (${m.confianca.toFixed(2)})` : ""}</>}
         {ehDaOperacao(m) && m.flags.injecao && <> · <span className="erro">tentativa de instrução</span></>}
         {ehDaOperacao(m) && m.flags.dado_saude && <> · <span className="erro">dado de saúde (não guardado, não vai para LLM)</span></>}
-        {ehDaOperacao(m) && m.dados?.redacao && <> · redação: {m.dados.redacao}</>}
+        {ehDaOperacao(m) && origem(m) && <> · <span className={origem(m)!.ia ? "selo-ia" : "selo-codigo"}>{origem(m)!.texto}</span></>}
         {ehDaOperacao(m) && (m.dados?.afirmacoes?.length ?? 0) > 0 && (
           <> · <button className="link" onClick={() => setDetalhe(!detalhe)}>{detalhe ? "esconder" : "de onde vem cada número"}</button></>
         )}

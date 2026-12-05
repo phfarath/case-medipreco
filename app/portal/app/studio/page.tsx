@@ -498,11 +498,34 @@ function ResultadoSimulacao({ s }: { s: Simulacao }) {
 }
 
 // ---------------------------------------------------------------- agente: uso, tokens, custo e latência
+// Revisão do D4, ponto 4: o que é IA e o que é código, do jeito que está implementado (api/agente.py).
+const ONDE_HA_IA: [string, string, "não" | "opcional"][] = [
+  ["Achar arquivo suspeito na chegada e pôr em quarentena", "regras em código (tamanho, retroatividade, composição)", "não"],
+  ["Calcular prévia, projeção, notas e memória de cálculo", "Billing Core (código)", "não"],
+  ["Decidir quando o agente fala: arquivo em análise, lembrete, escalonamento, pré-fechamento", "workflows em código, disparados por evento ou pelo agendador", "não"],
+  ["Entender a mensagem do RH (intenção)", "regras primeiro; IA só com chave configurada e quando as regras ficam abaixo de 0,6 de confiança; dado de saúde nunca vai para IA", "opcional"],
+  ["Decidir o que fazer com a intenção", "código: prepara a operação, abre contestação ou passa para uma pessoa", "não"],
+  ["Escrever a resposta", "template em código, com cada número vindo de um fato de ferramenta", "não"],
+  ["Reescrever o tom da resposta", "IA só com chave e só no arquivo em análise e na explicação de cobrança; o verificador confere, senão vai o template", "opcional"],
+  ["Anular arquivo, liberar arquivo, ajustar valor, fechar", "pessoas, com quatro olhos", "não"],
+];
+
 function Agente({ versao, org }: Ctx) {
   const m = useCarga(() => api<Metricas>("/api/studio/agente/metricas"), [versao]);
   const ch = useCarga(() => api<ChamadaAgente[]>("/api/studio/agente/chamadas?limite=200").then((xs) => xs.filter((c) => c.org_id === org).slice(0, 40)), [versao, org]);
   return (
     <section>
+      <div className="painel">
+        <h2>Onde há IA e onde é código</h2>
+        <table>
+          <thead><tr><th>Interação</th><th>Quem faz</th><th>Usa IA?</th></tr></thead>
+          <tbody>{ONDE_HA_IA.map(([o, quem, ia]) => (
+            <tr key={o}><td>{o}</td><td>{quem}</td><td className={ia === "não" ? "selo-codigo" : "selo-ia"}>{ia}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="mudo">Em cada mensagem da aba Conversas aparece se a intenção veio de regras ou de IA e se o texto é template ou
+          foi reescrito por IA. A tabela abaixo conta as chamadas de verdade.</p>
+      </div>
       <div className="painel">
         <h2>Uso do agente (todas as empresas que você atende)</h2>
         <Estado c={m}>{(x) => <>
