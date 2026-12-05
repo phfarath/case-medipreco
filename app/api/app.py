@@ -324,9 +324,15 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
 
     @app.get("/api/agente/ref/{ref:path}")
     def para_agente(ref: str, us=Depends(usuario)):
-        """O que o agente do D4 vai ver: allowlist por tipo, sem CNPJ e com pessoas e eventos opacos."""
+        """O que o agente vê de uma ref (revisão do D3, ponto 12): allowlist por tipo, sem CNPJ e SEM vidas.
+        Antes as vidas saíam com referência opaca; pseudônimo ainda é dado pessoal, então agora saem só as
+        contagens. Pessoa e evento não saem nem opacos (403)."""
+        from billing.saida_agente import TipoNaoAgregado, filtrar_agregado
         v = est.visao(us[0], us[1])
-        return _json(v.para_agente(_json(v.resolver(ref))))
+        try:
+            return _json(filtrar_agregado(_json(v.resolver(ref, limite=1))))
+        except TipoNaoAgregado as e:
+            raise HTTPException(403, str(e))
 
     # ---------------- Studio (Medipreço) ----------------
     def _contrato_visivel(u: Usuario, contrato_id: str):

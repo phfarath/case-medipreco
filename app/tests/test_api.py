@@ -423,10 +423,12 @@ def test_rota_do_agente_nao_tem_cnpj_nem_pessoa_em_claro(api):
     assert r.status_code == 200
     txt = json.dumps(r.json(), ensure_ascii=False)
     assert CNPJ_AURORA not in txt and "pessoa:" not in txt and "evento:" not in txt
-    op = r.json()["fundamentos"]["itens"][0]["pessoa"]
-    assert op.startswith("opaca:")
-    assert api.get(f"/api/ref/{op}", headers=rh).status_code == 200        # resolve na mesma sessão
-    assert api.get(f"/api/ref/{op}", headers=entrar(api, "rh.aurora")).status_code == 404   # outra sessão, não
+    # Revisão do D3, ponto 12 (teste alterado de propósito): antes as vidas saíam com ref opaca; agora o agente
+    # recebe só a contagem, porque pseudônimo também é dado pessoal.
+    assert "opaca:" not in txt and "itens" not in r.json()["fundamentos"]
+    assert r.json()["fundamentos"]["total"] > 0
+    pessoa = api.get(f"/api/ref/{linha}?limite=1", headers=rh).json()["fundamentos"]["itens"][0]["pessoa"]
+    assert api.get(f"/api/agente/ref/{pessoa}", headers=rh).status_code == 403   # nem pedindo direto
 
 
 def test_nota_de_varias_linhas_resolve_inteira_e_por_linha(api):

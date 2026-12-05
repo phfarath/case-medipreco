@@ -132,3 +132,60 @@ def filtrar(carga: Any, opaca: Callable[[str], str]) -> Any:
     if m:                              # inclusive no meio de um texto livre (motivo, observação...)
         raise VazamentoNaSaida(f"referência {m.group(1)}: em claro na saída para o agente")
     return out
+
+
+# ---------------------------------------------------------------- revisão do D3, ponto 12: só agregados
+# Pseudônimo opaco ainda é dado pessoal (LGPD, art. 12 e 13): a referência opaca só tira o nome da pessoa, não a
+# pessoa. O agente do D4 não precisa de vida nenhuma para explicar uma cobrança: precisa de contagens, valores,
+# cláusulas e refs de cálculo. Então a saída para o agente perde as listas de vidas e eventos inteiras, e objetos
+# do tipo pessoa ou evento não saem nem como opacos.
+_SEM_VIDAS = {"total": FOLHA, "soma_pesos": FOLHA, "deslocamento": FOLHA}
+SCHEMAS_AGREGADOS: dict[str, dict] = {
+    **{k: v for k, v in SCHEMAS.items() if k not in ("pessoa", "evento")},
+    "linha": {**SCHEMAS["linha"], "fundamentos": _SEM_VIDAS},
+    "caminho": {**SCHEMAS["caminho"], "vidas": {"total": FOLHA}},
+}
+_PSEUDONIMO = re.compile(r"\b(?:pessoa|evento|opaca):[A-Za-z0-9_.\-]+|\bP\d{5,}\b")
+
+
+class TipoNaoAgregado(PermissionError):
+    pass
+
+
+def _sem_pessoa(_: str) -> str:
+    return "[pessoa]"
+
+
+def filtrar_agregado(carga: Any) -> Any:
+    """Como `filtrar`, mas sem nenhuma referência a pessoa ou evento, nem opaca. Levanta `TipoNaoAgregado` para
+    objetos que só fazem sentido por pessoa (o agente não pede uma vida; pede a contagem)."""
+    if isinstance(carga, list):
+        return [filtrar_agregado(x) for x in carga]
+    if not isinstance(carga, dict):
+        return _PSEUDONIMO.sub("[pessoa]", str(carga)) if isinstance(carga, str) else carga
+    tipo = carga.get("tipo", "")
+    if tipo in ("pessoa", "evento"):
+        raise TipoNaoAgregado(f"o agente não recebe objetos do tipo {tipo}: use as ferramentas agregadas")
+    schema = SCHEMAS_AGREGADOS.get(tipo) or {"ref": FOLHA, "tipo": FOLHA}
+    out = _aplicar(carga, schema, _sem_pessoa)
+    out = _limpar(out)
+    texto = json.dumps(out, ensure_ascii=False, default=str)
+    if _PSEUDONIMO.search(texto) or _EM_CLARO.search(texto):
+        raise VazamentoNaSaida("referência de pessoa ou evento na saída agregada para o agente")
+    return out
+
+
+def _limpar(v: Any) -> Any:
+    """Tira links e campos que apontam para pessoa/evento (evento_inicio etc. viraram '[pessoa]')."""
+    if isinstance(v, dict):
+        return {k: _limpar(x) for k, x in v.items()
+                if k not in IDS_DE_EVENTO and not (k == "links" and isinstance(x, (list, dict)) and _tem_pessoa(x))}
+    if isinstance(v, list):
+        return [_limpar(x) for x in v if not (isinstance(x, str) and x == "[pessoa]")]
+    if isinstance(v, str):
+        return _PSEUDONIMO.sub("[pessoa]", v)
+    return v
+
+
+def _tem_pessoa(x: Any) -> bool:
+    return bool(_PSEUDONIMO.search(json.dumps(x, ensure_ascii=False, default=str)) or "[pessoa]" in json.dumps(x))
