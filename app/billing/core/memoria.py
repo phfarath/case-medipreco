@@ -125,9 +125,14 @@ class Passo(BaseModel):
 class Memoria:
     """Acumulador usado pelas regras do motor. Uma instância por cálculo."""
 
-    def __init__(self, contrato):
+    def __init__(self, contrato, detalhar: bool = True):
         self.c = contrato
+        self.detalhar = detalhar
         self.passos: list[Passo] = []
+
+    def vidas(self, gerar) -> list[Fundamento]:
+        """Fundamentos só são montados quando o cálculo é detalhado (grades de hipóteses pulam esta parte)."""
+        return gerar() if self.detalhar else []
 
     def cl(self, *nomes_ou_numeros: str) -> tuple[str, ...]:
         """Refs de cláusula a partir de números ('4.3') ou de parâmetros (usa a fonte do parâmetro)."""

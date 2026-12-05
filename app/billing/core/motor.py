@@ -56,6 +56,7 @@ class Calculo(BaseModel):
     # --- D2 ---
     passos: list[Passo] = []
     parametros: dict[str, ParamUsado] = {}
+    detalhado: bool = True
 
     @computed_field
     @property
@@ -73,7 +74,7 @@ class Calculo(BaseModel):
         """Hash da explicação inteira (passos, parâmetros e fundamentos). Dois cálculos com o mesmo
         hash_resultado e hash_memoria diferente chegaram ao mesmo valor por caminhos diferentes."""
         corpo = {
-            "resultado": self.hash_resultado,
+            "resultado": self.hash_resultado, "detalhado": self.detalhado,
             "passos": [p.model_dump(mode="json") for p in self.passos],
             "parametros": {k: v.model_dump(mode="json") for k, v in self.parametros.items()},
             "linhas": [{"id": l.id, "clausulas": l.clausulas, "parametros": l.parametros, "hipoteses": l.hipoteses,
@@ -205,9 +206,9 @@ def _foto_dia(c, comp, V, pessoas, m: Memoria):
         v = r2(cobr * precos["*"])
         m.add(f"{c.params['precos'].fonte}: {cobr} × {brl(precos['*'])} = {brl(v)}",
               m.cl("precos"), m.pr("precos"), ("L1",), cobr, v)
-        fund = [_fund(pessoas, p, [iv], 1, motivo) for p, iv in sorted(pp.items())]
+        fund = [_fund(pessoas, p, [iv], 1, motivo) for p, iv in sorted(pp.items())] if m.detalhar else []
         return [Linha(id="L1", cnpj_tomador=tom, item="Mensalidade", base_calculo="vidas", quantidade=Decimal(cobr),
-                      valor_unitario=precos["*"], valor=v, fundamentos=fund)]
+                      valor_unitario=precos["*"], valor=v, fundamentos=m.vidas(lambda: fund))]
     if c.p("minimo_vidas"):
         raise ValueError("mínimo de vidas com preço por plano não está definido em nenhum contrato")
     linhas = []
@@ -220,7 +221,8 @@ def _foto_dia(c, comp, V, pessoas, m: Memoria):
               m.cl("precos", *extra), m.pr("precos", *extra), (lid,), q, v)
         linhas.append(Linha(id=lid, cnpj_tomador=tom, item=f"Mensalidade Plano {plano}", base_calculo="vidas",
                             quantidade=Decimal(q), valor_unitario=pr, valor=v,
-                            fundamentos=[_fund(pessoas, p, [ci], 1, f"{motivo} no plano {plano}") for p, ci in sel]))
+                            fundamentos=m.vidas(lambda: [_fund(pessoas, p, [ci], 1, f"{motivo} no plano {plano}")
+                                                         for p, ci in sel])))
     return linhas
 
 
@@ -242,9 +244,9 @@ def _prepago(c, comp, V, pessoas, m: Memoria):
           m.cl("4.2", "4.1"), m.pr("base", "preco"), ("L1",), q, v)
     m.add("cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha", m.cl("4.4"),
           m.pr("criterio_efetivo"))
-    fund = [_fund(pessoas, p, [pp[p]], 1, f"titular ativo em {d.isoformat()}") for p in tit]
+    fund = [_fund(pessoas, p, [pp[p]], 1, f"titular ativo em {d.isoformat()}") for p in tit] if m.detalhar else []
     return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade antecipada", base_calculo="titulares",
-                  quantidade=Decimal(q), valor_unitario=pr, valor=v, fundamentos=fund)]
+                  quantidade=Decimal(q), valor_unitario=pr, valor=v, fundamentos=m.vidas(lambda: fund))]
 
 
 def _presenca_faixa(c, comp, V, pessoas, m: Memoria):
@@ -263,9 +265,9 @@ def _presenca_faixa(c, comp, V, pessoas, m: Memoria):
     m.add(f"cl. 7.2: vidas com ao menos {minimo} dia ativo entre {ini} e {fim} = {q}",
           m.cl("7.2"), m.pr("presenca_minima_dias", "saida"), ("L1",), q)
     m.add(f"cl. 7.1: {txt} = {brl(v)}", m.cl("7.1"), m.pr("faixas", "faixa"), ("L1",), q, v)
-    fund = [_fund(pessoas, p, vincs[p], 1, f"{pp[p]} dia(s) ativo(s) em {ini:%m/%Y}") for p in sel]
+    fund = [_fund(pessoas, p, vincs[p], 1, f"{pp[p]} dia(s) ativo(s) em {ini:%m/%Y}") for p in sel] if m.detalhar else []
     return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade", base_calculo="vidas",
-                  quantidade=Decimal(q), valor_unitario=unit, valor=v, fundamentos=fund)]
+                  quantidade=Decimal(q), valor_unitario=unit, valor=v, fundamentos=m.vidas(lambda: fund))]
 
 
 def _pro_rata(c, comp, V, pessoas, m: Memoria):
@@ -288,9 +290,9 @@ def _pro_rata(c, comp, V, pessoas, m: Memoria):
     m.add(f"cl. 4.1: {brl(pr)} × {vd} / {n} = {brl(v)} (arredondamento {c.p('arredondamento')})",
           m.cl("4.1"), m.pr("preco", "arredondamento"), ("L1",), vd, v)
     fund = [_fund(pessoas, p, [(cn, iv) for iv in ints if iv.inicio <= fim and (iv.fim is None or iv.fim >= ini)],
-                  dd, f"{dd} dia(s) ativo(s) em {ini:%m/%Y} no CNPJ {cn}") for p, cn, ints, dd in por_chave]
+                  dd, f"{dd} dia(s) ativo(s) em {ini:%m/%Y} no CNPJ {cn}") for p, cn, ints, dd in por_chave] if m.detalhar else []
     return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade pró-rata", base_calculo="vidas-dia",
-                  quantidade=Decimal(vd), valor_unitario=None, valor=v, fundamentos=fund)]
+                  quantidade=Decimal(vd), valor_unitario=None, valor=v, fundamentos=m.vidas(lambda: fund))]
 
 
 def _maximo_rateio(c, comp, V, pessoas, m: Memoria):
@@ -321,8 +323,8 @@ def _maximo_rateio(c, comp, V, pessoas, m: Memoria):
             sel = sorted(next(x[1] for x in dias if x[0] == dia_cn).get(cn, []))
             linhas.append(Linha(id=ids[cn], cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas",
                                 quantidade=Decimal(q), valor_unitario=pr, valor=r2(q * pr),
-                                fundamentos=[_fund(pessoas, p, [(cn, iv)], 1, f"ativa em {dia_cn} (máximo do CNPJ)")
-                                             for p, iv in sel]))
+                                fundamentos=m.vidas(lambda: [_fund(pessoas, p, [(cn, iv)], 1,
+                                                                   f"ativa em {dia_cn} (máximo do CNPJ)") for p, iv in sel])))
         m.add(f"cl. 6.2: máximo do grupo = {tot} em {dmax}; rateio 'máximo de cada empresa' "
               f"soma {sum(l.quantidade for l in linhas)} vidas (pode passar do máximo do grupo)",
               m.cl("6.2", "rateio"), pc + m.pr("rateio", "preco"), tuple(ids.values()), tot)
@@ -336,8 +338,9 @@ def _maximo_rateio(c, comp, V, pessoas, m: Memoria):
           m.cl("6.3", "rateio"), m.pr("rateio"), tuple(ids.values()))
     return [Linha(id=ids[cn], cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas",
                   quantidade=Decimal(len(cont.get(cn, []))), valor_unitario=pr, valor=partes[cn],
-                  fundamentos=[_fund(pessoas, p, [(cn, iv)], 1, f"ativa em {dmax.isoformat()} (dia do máximo do grupo)")
-                               for p, iv in sorted(cont.get(cn, []))])
+                  fundamentos=m.vidas(lambda: [_fund(pessoas, p, [(cn, iv)], 1,
+                                                     f"ativa em {dmax.isoformat()} (dia do máximo do grupo)")
+                                               for p, iv in sorted(cont.get(cn, []))]))
             for cn in c.cnpjs]
 
 
@@ -346,12 +349,14 @@ _REGRAS = {"foto_dia": _foto_dia, "prepago_titulares": _prepago, "presenca_mes_f
 
 
 def calcular(contrato: ContratoVersao, competencia: str, conhecimento_ate: datetime, base: BaseVidas,
-             hipoteses: dict[str, Any] | None = None) -> Calculo:
+             hipoteses: dict[str, Any] | None = None, detalhar: bool = True) -> Calculo:
+    """`detalhar=False` pula a lista de vidas por linha (para grades de hipóteses). Valores e hashes de
+    resultado são os mesmos; só um cálculo detalhado pode ser congelado num fechamento."""
     c = contrato.com_hipoteses(hipoteses)
     V = base.vigencias(conhecimento_ate, c.cnpjs, saida_inclusiva=(c.p("saida") == "inclusiva"))
     anul = sorted(l for l in base.lotes_anulados(conhecimento_ate)
                   if any(e.cnpj in c.cnpjs for e in base.eventos_do_lote(l)[:1]))
-    m = Memoria(c)
+    m = Memoria(c, detalhar)
     m.add(f"Contrato {c.contrato_id} v{c.versao}, competência {competencia}, "
           f"conhecimento até {conhecimento_ate:%Y-%m-%d %H:%M}")
     if anul:
@@ -375,7 +380,7 @@ def calcular(contrato: ContratoVersao, competencia: str, conhecimento_ate: datet
                    conhecimento_ate=conhecimento_ate, linhas=linhas, memoria=[p.texto for p in m.passos],
                    hipoteses_usadas=hip, lotes_anulados=anul,
                    hash_conhecimento=base.hash_conhecimento(conhecimento_ate, c.cnpjs),
-                   passos=m.passos, parametros=params)
+                   passos=m.passos, parametros=params, detalhado=detalhar)
 
 
 def diferenca(antes: Calculo, depois: Calculo) -> dict[str, Any]:
