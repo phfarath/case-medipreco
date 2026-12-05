@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from billing import config
 from billing.acesso import org_id_do_contrato
 from billing.ajustes import ConflitoIdempotencia
+from billing.core.simulador import SemFaixa, simular
 from billing.fechamento import CompetenciaFechada, FechamentoImutavel
 from billing.rastreio import RefDesconhecida
 from billing.saida_agente import VazamentoNaSaida
@@ -323,6 +324,21 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
         d = a.model_dump(mode="json")
         d["ref"] = a.ref
         return d
+
+    @app.get("/api/studio/simulador/{contrato_id}")
+    def studio_simulador(contrato_id: str, de: int = 4900, ate: int = 6000, passo: int = 50,
+                         extras: str = "", us=Depends(interno)):
+        """Simulação comercial (revisão do D3, ponto 1): só quantidades; preços e leituras vêm do contrato."""
+        c = est.por_contrato.get(contrato_id)
+        if c is None or org_id_do_contrato(contrato_id) not in us[0].atende:
+            raise HTTPException(404, "não encontrado")
+        try:
+            qs = [int(x) for x in extras.split(",") if x.strip()]
+            return simular(c, de, ate, passo, qs).model_dump(mode="json")
+        except SemFaixa as e:
+            raise HTTPException(422, str(e))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
 
     @app.get("/api/studio/conciliacao")
     def studio_conciliacao(org_id: str | None = None, us=Depends(interno)):
