@@ -655,4 +655,4 @@ Evite commit únicos também, faça commits atômicos seguindo padrões de comit
 
 - **DR-2 atualizada:** o PH autorizou subir `input/` porque o repositório é privado. Se o repositório um dia ficar público, `input/` precisa sair antes (e do histórico).
 - **DR-4:** commits atômicos, um propósito por commit, mensagem no padrão Conventional Commits (`tipo(escopo): descrição`, tipos `feat`, `fix`, `test`, `docs`, `chore`, `refactor`), descrição em português.
-- **FATO:** o primeiro commit de conteúdo (`7034ec0`) juntou tudo num commit só, antes dessa regra. Reescrevê-lo exigiria force push no `main`, então ficou como está até o PH decidir.
+- **FATO:** o primeiro commit de conteúdo (`7034ec0`) juntou tudo num commit só, antes dessa regra. Reescrevê-lo exigiria force push no `main`. O PH decidiu manter (05/12 10:57 BRT: "Não precisa, vamos fazer isso daqui pra frente apenas"); a regra vale só para os commits seguintes.
