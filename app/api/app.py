@@ -31,6 +31,9 @@ from billing.fechamento import CompetenciaFechada, FechamentoBloqueado, Fechamen
 from billing.rastreio import RefDesconhecida
 from billing.saida_agente import VazamentoNaSaida
 
+from billing.operacao.llm import cliente_do_ambiente
+
+from .agente import Agente
 from .auth import TokenInvalido, Usuario, conferir, emitir
 from .ingestao import PlanilhaInvalida
 from .servicos import Estado
@@ -100,6 +103,19 @@ class Rejeicao(Corpo):
     motivo: str = Field(min_length=3, max_length=1000)
 
 
+class MensagemRH(Corpo):
+    texto: str = Field(min_length=1, max_length=4000)
+
+
+class RespostaOperacao(Corpo):
+    texto: str = Field(min_length=1, max_length=4000)
+    encerrar: bool = False
+
+
+class Decisao(Corpo):
+    motivo: str = Field(min_length=3, max_length=1000)
+
+
 class Aplicacao(Corpo):
     nota_id: str
     competencia_destino: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
@@ -121,6 +137,10 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
     est = estado or Estado(**kw)
     app = FastAPI(title="Medipreço — faturamento contínuo (D3)", version="0.3.0")
     app.state.estado = est
+    # D4: o agente operacional vive junto do estado. LLM só se houver chave no ambiente (aqui não há).
+    ag = getattr(est, "agente", None) or Agente(est, llm=cliente_do_ambiente())
+    est.agente = ag
+    app.state.agente = ag
 
     # ---------------- erros ----------------
     def _handler(status: int):
@@ -529,6 +549,96 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
         _ajuste_visivel(us[0], aid)
         return await idempotente(request, us[0], idempotency_key, lambda: (
             200, _ajuste_dict(est.aj.aplicar(aid, corpo.nota_id, corpo.competencia_destino))))
+
+    # ---------------- agente operacional (D4) ----------------
+    def _conflito(fn):
+        def faz():
+            try:
+                return fn()
+            except ValueError as e:
+                return 409, {"detail": str(e)}
+        return faz
+
+    @app.get("/api/conversas")
+    def conversas(org_id: str | None = None, us=Depends(usuario)):
+        if org_id is not None:
+            org_visivel(us[0], org_id)
+        return ag.conversas(us[0], org_id)
+
+    @app.get("/api/conversas/{cid}")
+    def conversa(cid: str, us=Depends(usuario)):
+        return _json(ag.conversa(us[0], cid))
+
+    @app.post("/api/conversas", status_code=201)
+    async def nova_conversa(corpo: MensagemRH, request: Request, idempotency_key: str | None = Header(default=None),
+                            us=Depends(exige("rh", "financeiro"))):
+        return await idempotente(request, us[0], idempotency_key, _conflito(lambda: (201, ag.nova_conversa(us[0], corpo.texto))))
+
+    @app.post("/api/conversas/{cid}/mensagens")
+    async def mensagem_rh(cid: str, corpo: MensagemRH, request: Request,
+                          idempotency_key: str | None = Header(default=None), us=Depends(exige("rh", "financeiro"))):
+        ag.conversa_visivel(us[0], cid)
+        return await idempotente(request, us[0], idempotency_key,
+                                 _conflito(lambda: (200, ag.receber_mensagem(us[0], cid, corpo.texto))))
+
+    @app.post("/api/studio/conversas/{cid}/responder")
+    async def responder(cid: str, corpo: RespostaOperacao, request: Request,
+                        idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        ag.conversa_visivel(us[0], cid)
+        return await idempotente(request, us[0], idempotency_key,
+                                 _conflito(lambda: (200, ag.responder(us[0], cid, corpo.texto, corpo.encerrar))))
+
+    @app.get("/api/atividades")
+    def atividades(status: Literal["aberta", "concluida", "cancelada"] = "aberta", us=Depends(usuario)):
+        return ag.atividades(us[0], status)
+
+    @app.get("/api/trilha/{cadeia:path}")
+    def trilha(cadeia: str, us=Depends(usuario)):
+        return ag.trilha(us[0], cadeia)
+
+    @app.get("/api/studio/operacoes")
+    def operacoes(status: str | None = None, us=Depends(interno)):
+        return ag.r.propostas(set(us[0].atende), tuple(status.split(",")) if status else None)
+
+    @app.get("/api/studio/operacoes/{pid}")
+    def operacao(pid: str, us=Depends(interno)):
+        return ag.proposta(us[0], pid)
+
+    @app.post("/api/studio/operacoes/{pid}/solicitar")
+    async def solicitar(pid: str, request: Request, idempotency_key: str | None = Header(default=None),
+                        us=Depends(exige("operacao"))):
+        ag._proposta(us[0], pid)
+        return await idempotente(request, us[0], idempotency_key, _conflito(lambda: (200, ag.solicitar(us[0], pid))))
+
+    @app.post("/api/studio/operacoes/{pid}/aprovar")
+    async def aprovar_operacao(pid: str, corpo: Decisao, request: Request,
+                               idempotency_key: str | None = Header(default=None), us=Depends(exige("aprovador"))):
+        ag._proposta(us[0], pid)
+        return await idempotente(request, us[0], idempotency_key,
+                                 _conflito(lambda: (200, ag.decidir(us[0], pid, True, corpo.motivo))))
+
+    @app.post("/api/studio/operacoes/{pid}/rejeitar")
+    async def rejeitar_operacao(pid: str, corpo: Decisao, request: Request,
+                                idempotency_key: str | None = Header(default=None), us=Depends(exige("aprovador"))):
+        ag._proposta(us[0], pid)
+        return await idempotente(request, us[0], idempotency_key,
+                                 _conflito(lambda: (200, ag.decidir(us[0], pid, False, corpo.motivo))))
+
+    @app.get("/api/studio/agente/metricas")
+    def metricas(us=Depends(interno)):
+        return ag.r.metricas(set(us[0].atende))
+
+    @app.get("/api/studio/agente/chamadas")
+    def chamadas(limite: int = 100, us=Depends(interno)):
+        rs = [r for r in ag.r.todos("SELECT * FROM agente_chamada ORDER BY id DESC") if r["org_id"] in us[0].atende]
+        for r in rs[:limite]:
+            r["entrada"], r["resultado"] = json.loads(r["entrada"]), json.loads(r["resultado"])
+        return rs[:limite]
+
+    @app.post("/api/studio/agente/tick")
+    async def tick(request: Request, idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
+        """Em produção quem chama é um agendador; aqui a operação pode disparar o relógio do agente à mão."""
+        return await idempotente(request, us[0], idempotency_key, lambda: (200, ag.tick()))
 
     # ---------------- portal (export estático do Next.js) ----------------
     if PORTAL.is_dir():
