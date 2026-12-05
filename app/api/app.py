@@ -12,10 +12,12 @@ Regras que valem para todas as rotas (revisão do D2, pontos 1 a 3):
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
 import sqlite3
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -34,6 +36,7 @@ from billing.saida_agente import VazamentoNaSaida
 
 from billing.operacao.llm import cliente_do_ambiente
 
+from .agendador import Agendador
 from .agente import Agente
 from .auth import TokenInvalido, Usuario, conferir, emitir
 from .ingestao import PlanilhaInvalida
@@ -134,14 +137,28 @@ def _json(x: Any) -> Any:
     return json.loads(json.dumps(x, default=str, ensure_ascii=False))
 
 
-def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
+def criar_app(estado: Estado | None = None, agendador_segundos: float | None = None, **kw) -> FastAPI:
     est = estado or Estado(**kw)
-    app = FastAPI(title="Medipreço — faturamento contínuo (D3)", version="0.3.0")
-    app.state.estado = est
-    # D4: o agente operacional vive junto do estado. LLM só se houver chave no ambiente (aqui não há).
+    # D4: o agente operacional vive junto do estado. LLM só se houver chave no ambiente; sem chave, tudo funciona
+    # com templates (a redação por LLM é opcional e verificada).
     ag = getattr(est, "agente", None) or Agente(est, llm=cliente_do_ambiente())
     est.agente = ag
+    # Revisão do D4, ponto 3: o relógio do agente roda sozinho (api/agendador.py). Nos testes fica desligado.
+    if agendador_segundos is None:
+        agendador_segundos = float(os.environ.get("MEDIPRECO_AGENDADOR_SEGUNDOS") or 0)
+    agendador = Agendador(ag, agendador_segundos)
+
+    @asynccontextmanager
+    async def ciclo(_app):
+        tarefa = asyncio.create_task(agendador.laco()) if agendador.ativo else None
+        yield
+        if tarefa:
+            tarefa.cancel()
+
+    app = FastAPI(title="Medipreço — faturamento contínuo (D3)", version="0.3.0", lifespan=ciclo)
+    app.state.estado = est
     app.state.agente = ag
+    app.state.agendador = agendador
 
     # ---------------- erros ----------------
     def _handler(status: int):
@@ -638,8 +655,12 @@ def criar_app(estado: Estado | None = None, **kw) -> FastAPI:
 
     @app.post("/api/studio/agente/tick")
     async def tick(request: Request, idempotency_key: str | None = Header(default=None), us=Depends(exige("operacao"))):
-        """Em produção quem chama é um agendador; aqui a operação pode disparar o relógio do agente à mão."""
-        return await idempotente(request, us[0], idempotency_key, lambda: (200, ag.tick()))
+        """O agendador chama o tick sozinho; aqui a operação pode disparar o relógio à mão (mesmo arrendamento)."""
+        return await idempotente(request, us[0], idempotency_key, lambda: (200, agendador.uma_vez("manual")))
+
+    @app.get("/api/studio/agente/agendador")
+    def agendador_status(us=Depends(interno)):
+        return agendador.status()
 
     # ---------------- portal (export estático do Next.js) ----------------
     if PORTAL.is_dir():
@@ -666,6 +687,7 @@ def __getattr__(nome: str):
         global app
         # MEDIPRECO_DADOS aponta para outra pasta de estado (o CI usa uma pasta temporária, limpa e isolada)
         pasta = os.environ.get("MEDIPRECO_DADOS") or Path(__file__).resolve().parents[1] / "dados" / "workspace"
-        app = criar_app(pasta=Path(pasta))
+        # o agendador do agente liga por padrão quando a API sobe de verdade (0 desliga)
+        app = criar_app(pasta=Path(pasta), agendador_segundos=float(os.environ.get("MEDIPRECO_AGENDADOR_SEGUNDOS", "60")))
         return app
     raise AttributeError(nome)

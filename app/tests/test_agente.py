@@ -290,7 +290,7 @@ def test_contestacao_vira_atividade_e_nao_bloqueia_sozinha(api):
 def test_lembrete_escalonamento_e_previa_antes_do_fechamento(api, estado):
     rh, lote, conv = subir_carga_delta(api)
     op = entrar(api, "op.ana")
-    tick = lambda: api.post("/api/studio/agente/tick", headers=escrita(op)).json()   # noqa: E731
+    tick = lambda: api.post("/api/studio/agente/tick", headers=escrita(op)).json()["resultado"]   # noqa: E731
     assert tick() == {"lembretes": [], "escalonados": [], "previas": []}
 
     estado.agora.t = estado.agora.t + timedelta(hours=25)        # 14/11: passou o SLA de resposta
