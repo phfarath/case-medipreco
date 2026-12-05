@@ -742,3 +742,89 @@ A IA escreveu o código, os testes e este registro. Os números vêm do motor e 
 ## Próxima etapa
 
 D3 do plano: API e portal sobre o rastreador (navegação cobrança → cláusula → vidas → eventos, fila de ajustes para aprovação, fechamento por competência).
+
+---
+
+# Etapa D3 (05/12/2026): revisão do D2, API e portal
+
+## Prompt 8 do PH (05/12/2026 11:40 BRT, na íntegra)
+
+> Revisei o código do D2 no GitHub e podemos avançar para o D3
+>
+> Mas vi alguns pontos que quero que você valide e corrija antes ou durante a implementação da API:
+>
+> 1. ServicoAjustes.propor recebe valores financeiros diretamente. Garanta que nenhuma rota ou ferramenta do agente permita fornecer valores arbitrários sem passar pelo Billing Core.
+> 2. Rastreador.resolver não recebe contexto de organização. Garanta autorização por organização em toda resolução de referência, inclusive nas referências opacas, pessoas, eventos, notas e lotes.
+> 3. A identidade do proponente e do aprovador deve vir do contexto autenticado, nunca de strings fornecidas livremente pelo frontend.
+> 4. Valide a existência, organização, contrato e competência da nota de destino antes de aplicar um ajuste.
+> 5. Revise as triggers de imutabilidade. Atualmente, UPDATE e DELETE são bloqueados em linhas congeladas, mas INSERT após aprovação parece possível. Proteja também a exclusão dos registros de aprovação.
+> 6. O Rastreador registra cálculos pelo hash_resultado truncado. Dois cálculos podem possuir o mesmo resultado e memórias diferentes. Utilize uma identidade que preserve essa distinção.
+> 7. Revise para_agente. O comentário afirma remover CNPJ de vínculos individuais, mas não encontrei essa remoção explicitamente no código. Prefira schemas de saída com allowlist de campos permitidos.
+> 8. Remova o sal HMAC fixo para qualquer ambiente que não seja de teste. Utilize configuração externa e delimite o escopo das referências opacas.
+> 9. Revise a atomicidade de propor_retroativo, pois o saldo dos ajustes anteriores é calculado fora da transação de criação. Adicione testes de concorrência e prevenção de ajustes duplicados.
+> 10. Preserve todos os 710 testes e adicione testes específicos para essas correções.
+>
+> Valide criticamente cada observação antes de alterar o código. Se alguma já estiver resolvida por outro mecanismo, me avise
+>
+> Não quero outra rodada extensa de planejamento, faça as correções necessárias e prossiga diretamente para o D3 conforme o plano aprovado.
+
+## Validação de cada ponto da revisão
+
+Os 10 pontos procediam. Nenhum estava resolvido por outro mecanismo; em dois havia proteção parcial, que está anotada na tabela.
+
+| # | Procede? | O que havia | O que foi feito | Teste |
+|---|---|---|---|---|
+| 1 | Sim | `propor(valor=...)` era público. A proteção parcial era a chave de idempotência, que não impede um valor inventado na primeira chamada | `propor` virou interno e recebe uma função que calcula o valor dentro da transação; os métodos públicos (`propor_da_conciliacao`, `propor_bravo`, `propor_retroativo`) recebem só identificadores. A linha conciliada carrega um selo HMAC do Core e é conferida antes de virar ajuste. Na API nenhum corpo tem campo de valor e campo desconhecido dá 422 | `test_revisao_d2.py` (ponto 1), `test_api.py::test_nenhuma_rota_aceita_valor` |
+| 2 | Sim | `resolver(ref)` sem escopo | Leitura só por `Visao(rastreador, escopo)`. Cada tipo de referência tem dono (`org_de`): contrato, cálculo, linha, pessoa (pelos vínculos), evento, lote, nota, componente, ajuste e fechamento. Objeto registrado sem dono é recusado. Negado e inexistente dão o mesmo erro (404 na API). Opacas são por escopo e sessão | `test_revisao_d2.py` (ponto 2), `test_api.py::test_outra_empresa_recebe_404_igual_a_inexistente` |
+| 3 | Sim | Os serviços recebiam `proposto_por`/`aprovado_por` como texto. A proteção parcial era o banco recusar a mesma pessoa nos dois papéis | Na API a pessoa vem só do token assinado; nenhum corpo aceita esses campos (422). Aprovar exige o papel de aprovador e outra pessoa, mesmo para quem tem os dois papéis. Os serviços continuam recebendo texto internamente, e o CHECK e as triggers do banco continuam valendo | `test_api.py::test_corpo_nao_aceita_quem_propoe_nem_quem_aprova`, `test_quem_propos_nao_aprova_mesmo_com_os_dois_papeis` |
+| 4 | Sim | `aplicar` aceitava qualquer texto como nota | Antes de aplicar: a nota existe no registro, é do mesmo cliente, o tomador é CNPJ do contrato, a competência é posterior à de origem e bate com a informada. Uma trigger impede gravar nota de destino fora do `aplicar` | `test_revisao_d2.py` (ponto 4), `test_api.py::test_fechar_movimento_tardio...` |
+| 5 | Sim | Só UPDATE e DELETE bloqueados | Triggers novas: linha e memória só entram em fechamento proposto; fechamento nasce proposto; campos fixos; só sai de proposto para aprovado com o registro de aprovação existente; aprovação não se apaga e tem de conferir com a entidade; o mesmo para ajustes | `test_revisao_d2.py` (ponto 5) |
+| 6 | Sim | Chave = `hash_resultado[:16]` | Identidade = sha256(hash_resultado + hash_memoria) com 32 caracteres; as refs `calculo:` e `linha:` usam essa identidade | `test_revisao_d2.py` (ponto 6) |
+| 7 | Sim | Lista de remoção, e o CNPJ dos vínculos realmente saía | Allowlist por tipo de objeto (`billing/saida_agente.py`); tipo sem schema sai só com ref e tipo; CNPJ e nomes de quem decidiu nunca saem; refs de pessoa e evento viram opacas até dentro de texto livre; uma varredura final recusa a saída se sobrar ref em claro | `test_revisao_d2.py` (ponto 7), `test_api.py::test_rota_do_agente...` |
+| 8 | Sim | Sal fixo no código | `billing/config.py`: `MEDIPRECO_AMBIENTE` = teste, dev ou producao. Teste usa segredos fixos; dev sorteia por processo; produção exige variável de ambiente com 32 bytes ou mais e não sobe sem ela. Opacas são HMAC de (escopo, sessão, ref) | `test_revisao_d2.py` (ponto 8) |
+| 9 | Sim | Saldo lido fora da transação | O recálculo (puro) continua fora; leitura do saldo, delta e gravação rodam dentro de `BEGIN IMMEDIATE`. Um retroativo com conhecimento mais antigo que um já existente é recusado | `test_revisao_d2.py` (ponto 9): duas threads propondo ao mesmo tempo geram um ajuste só |
+| 10 | Sim | 710 testes | Os 710 continuam passando (alguns ajustados para a nova assinatura, sem mudar o que verificam) e 29 testes novos da revisão; depois do D3, **759** | pytest |
+
+Achado do D3 que o D2 não pegou: notas com várias linhas (a Aurora tem Base e Plus na mesma nota) só mostravam a última linha no rastreador, e a referência da linha conciliada (`nota:NF-01194#Base`) não resolvia. Corrigido em `rastreio.py`, com teste.
+
+## O que a IA fez nesta etapa
+
+| Passo | O que foi feito | Onde | Como foi verificado |
+|---|---|---|---|
+| D3.1 | Corrigiu os 10 pontos da revisão (tabela acima) em 11 commits | `billing/` | 739 testes |
+| D3.2 | Login de demonstração com token HMAC (8 h), usuários por organização e papel (RH, financeiro, operação, aprovação; um operador com carteira parcial) | `app/api/auth.py` | token adulterado ou vencido dá 401 |
+| D3.3 | Armazém do workspace em SQLite: lotes com os estados do v2 (3.3), linhas redigidas, eventos aceitos, pendências, contestações e idempotência; nada se apaga | `app/api/loja.py` | triggers |
+| D3.4 | Ingestão (W1): lê CSV com `;` ou `,`, descarta colunas fora do modelo, valida linha a linha com o estado atual e com as linhas anteriores do mesmo arquivo | `app/api/ingestao.py` | jornada do RH |
+| D3.5 | Serviços: base efetiva (kit + eventos aceitos), lote → resumo → pendência por rejeição, correção pelo formulário, detector do D1 sobre a base efetiva, prévia "apurado até hoje" com o que pode mudar (hipóteses com impacto, pendências, lotes suspeitos, prazo), divergências, notas e ajustes | `app/api/servicos.py` | `test_api.py` |
+| D3.6 | Rotas FastAPI do workspace do cliente, da memória de cálculo (humana, caminho e versão do agente) e do Studio (conciliação, fechamento, retroativo, ajustes) | `app/api/app.py` | 20 testes de API |
+| D3.7 | Portal Next.js/TypeScript (export estático servido pelo FastAPI): login, workspace (início com prazos e prévia, movimentações, notas e divergências, contestações, memória) e Studio | `app/portal/` | `tsc` e `next build` sem erro; páginas e arquivos estáticos servidos pelo FastAPI (teste manual com o cliente HTTP). Next 15.5.29 e React 19.1.10, versões com a correção do CVE-2025-66478 |
+
+## Fatos, hipóteses e decisões novos
+
+**FATOS**
+- O kit não traz pagamentos. A tela de notas mostra notas e ajustes e diz isso; não há valor pago inventado.
+- O detector do D1 só dá suspeita forte (≥ 0,5) quando entradas são desfeitas por outra origem em até 3 dias. Um upload sozinho, mesmo grande, chega no máximo a 0,4. O teste da API verifica a ligação (lote suspeito vira pendência da operação e aparece na prévia) com o sinal simulado.
+- A origem `portal_rh` já existe na base do kit; os lotes enviados pelo portal usam a mesma origem.
+
+**HIPÓTESES**
+- Prazos: para foto do dia (Aurora, Estrela) o corte é o dia 26 e, na Bravo, o dia 26 do mês anterior (cláusulas citadas). Para Cedro, Delta e Faro o "prazo" mostrado é o fim do mês com emissão no 1º dia útil seguinte; isso vem das notas do kit, não de cláusula, e a tela marca como hipótese.
+- Login real do cliente (SSO) é hipótese em aberto; o login por nome de usuário só existe fora de produção.
+- Contestação vira pendência da operação; quem responde e em que prazo é decisão da Medipreço.
+
+**DECISÕES**
+- D3-1: em dev e teste o login é pela escolha de um usuário de demonstração; em produção a rota não existe.
+- D3-2: a linha guardada de cada lote é redigida: só as colunas do modelo; colunas a mais (nome, CPF, o que vier) são descartadas ao ler e a resposta diz quais foram.
+- D3-3: a validação compara a pessoa só com quem já teve evento nos CNPJs da própria empresa, e a mensagem de CNPJ errado não diz de quem é o CNPJ. Assim um RH não descobre, pelo erro, que um pseudônimo existe em outro cliente.
+- D3-4: objeto de outra organização responde 404 igual a inexistente, em toda rota.
+- D3-5: toda escrita exige `Idempotency-Key`; mesma chave e mesmo corpo devolvem a resposta guardada, outro corpo dá 409. O mesmo arquivo enviado de novo devolve o mesmo lote.
+- D3-6: o Studio só propõe por identificadores (contrato e competência; nota, linha e componente; fechamento). Hipótese só pode ser trocada por uma alternativa documentada no contrato.
+- D3-7: para o cliente, proposta de ajuste não decidida é interna; ele vê ajustes aprovados ou aplicados. Nomes de quem propôs, aprovou ou recebeu também não aparecem para o cliente.
+- D3-8: o relógio de negócio é a data da extração do kit (13/11/2026), porque é o "hoje" dos dados; `MEDIPRECO_RELOGIO` muda. O relógio real vale para tokens e carimbos.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA validou os pontos da revisão, escreveu o código, os testes e este registro. Os valores que a API devolve saem do motor do D1/D2; a API não calcula nem aceita dinheiro. Corrigir uma linha é decisão do RH, aprovar fechamento e ajuste é decisão de outra pessoa da Medipreço, e o código só registra quem fez o quê a partir do token.
+
+## Próxima etapa
+
+D4 do plano: agente somente leitura sobre `/api/agente/ref/...` (allowlist, opacas por sessão) e o teste do JEV.
