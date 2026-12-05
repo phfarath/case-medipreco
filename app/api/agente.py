@@ -736,6 +736,9 @@ class Agente:
                                   "encaminhado para a operação", AGENTE, agora, f"conversa:{conv['id']}")
                 feito["escalonados"].append(conv["id"])
             elif conv["lembretes"] == 0 and parado >= SLA_RESPOSTA:
+                # a chave única garante um lembrete só, mesmo com dois ticks ao mesmo tempo
+                if self.r.workflow("W2_lembrete", conv["org_id"], f"W2L:{lid}", "relogio", conv["ref"], agora) is None:
+                    continue
                 with self.e.loja.transacao():
                     self._dizer(conv["org_id"], conv["id"], "lembrete_lote", s.fatos, "W2")
                     self.r.status_conversa(conv["id"], "aguardando_cliente", agora, lembrete=True)
