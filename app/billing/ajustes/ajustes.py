@@ -175,7 +175,7 @@ class ServicoAjustes:
         out = []
         if comp.correcao_erro:
             out.append(self.propor(contrato_id, comp.competencia, "exec",
-                                   f"correção do adiantamento da {nota_origem}: devido {comp.devido} × cobrado "
+                                   f"correção do adiantamento da {nota_origem}: devido {comp.devido} contra cobrado "
                                    f"{comp.cobrado} titulares (cl. 4.3)", comp.correcao_erro, proposto_por, ev,
                                    hip_base, chave_motivo=CHAVES_BRAVO["exec"]))
         if comp.compensacao_44:
