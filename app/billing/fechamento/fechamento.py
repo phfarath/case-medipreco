@@ -24,6 +24,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from .. import config
 from ..base.base_vidas import BaseVidas
 from ..core.contratos import ContratoVersao
 from ..core.memoria import Ref
@@ -94,11 +95,11 @@ def _row(r) -> Fechamento:
 class ServicoFechamento:
     """Única porta de escrita de fechamentos. Ninguém (nem o agente) grava valor por fora daqui."""
 
-    def __init__(self, repo: Repositorio, versoes_contrato: list[ContratoVersao], sal_opaco: bytes = b"troque-em-producao",
+    def __init__(self, repo: Repositorio, versoes_contrato: list[ContratoVersao], sal_opaco: bytes | None = None,
                  relogio=datetime.now):
         self.repo = repo
         self.versoes = {(c.contrato_id, c.versao): c for c in versoes_contrato}
-        self._sal = sal_opaco
+        self._sal = sal_opaco if sal_opaco is not None else config.sal_opaco()   # revisão, ponto 8
         self._agora = relogio
 
     # ---------------- consulta ----------------
@@ -179,11 +180,14 @@ class ServicoFechamento:
             raise ValueError(f"hipóteses assinadas {hipoteses_assinadas} ≠ usadas {f.params_hipotese_assinados}")
         agora = self._agora().isoformat()
         with self.repo.transacao() as con:
-            con.execute("UPDATE fechamento SET status='aprovado', aprovado_por=?, congelado_em=? WHERE id=? AND "
-                        "status='proposto'", (aprovado_por, agora, fid))
+            # registro da aprovação primeiro: o banco só aceita status 'aprovado' se ele existir (trigger)
             con.execute("INSERT INTO aprovacao VALUES (?,?,?,?,?,?,?,?)",
                         (f"APR-{fid}", "aprovar_fechamento", f.ref, f.proposto_por, aprovado_por, agora, "aprovado",
                          None))
+            cur = con.execute("UPDATE fechamento SET status='aprovado', aprovado_por=?, congelado_em=? WHERE id=? AND "
+                              "status='proposto'", (aprovado_por, agora, fid))
+            if cur.rowcount != 1:
+                raise FechamentoImutavel(f"{fid} mudou de estado durante a aprovação")
         return self.obter(fid)
 
     # ---------------- reprodução ----------------
