@@ -6,3 +6,6 @@ app/dados/workspace/
 app/portal/node_modules/
 app/portal/.next/
 app/portal/out/
+app/portal/e2e/screenshots/
+app/portal/e2e/node_modules/
+app/portal/e2e/package*.json
