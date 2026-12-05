@@ -639,9 +639,20 @@ Espera, criei esse repositório (https://github.com/phfarath/case-medipreco) vam
 | R.1 | Conectou o repositório `phfarath/case-medipreco` à sessão e conferiu que ele é **privado** e só tinha o commit inicial | API do GitHub (`private: true`) |
 | R.2 | Subiu `app/`, `scripts/`, `saidas/`, `analise.md`, `refinamento-v2.md` e este diário, sem caches do Python | `git status` limpo; os 632 testes rodam a partir do clone quando `input/` está presente |
 | R.3 | Deixou `input/` (PDFs do case e base com ids pseudonimizados) fora do repositório até o PH decidir | `.gitignore` explica o motivo |
+| R.4 | Com o sim do PH, subiu `input/` e passou a usar commits atômicos no padrão Conventional Commits | `git log` |
 
 ## Decisões
 
 - **DR-1:** daqui em diante, cada etapa termina com um commit no `main` do repositório, além dos arquivos da pasta do projeto.
 - **DR-2:** os dados do processo seletivo (`input/`) só entram no repositório com o sim explícito do PH. Motivo: são material do processo seletivo e, pela LGPD, ids pseudonimizados continuam sendo dado pessoal. O repositório ser privado reduz o risco, mas a decisão é dele.
 - **DR-3:** o diário de trabalho interno da IA (notas de sessão) não vai para o repositório; o registro oficial é este documento.
+
+## Prompt 6 do PH (05/12/2026 10:53 BRT, na íntegra)
+
+```
+Evite commit únicos também, faça commits atômicos seguindo padrões de comit do conventional commits e pode subir os arquivos do case, o repo está privado
+```
+
+- **DR-2 atualizada:** o PH autorizou subir `input/` porque o repositório é privado. Se o repositório um dia ficar público, `input/` precisa sair antes (e do histórico).
+- **DR-4:** commits atômicos, um propósito por commit, mensagem no padrão Conventional Commits (`tipo(escopo): descrição`, tipos `feat`, `fix`, `test`, `docs`, `chore`, `refactor`), descrição em português.
+- **FATO:** o primeiro commit de conteúdo (`7034ec0`) juntou tudo num commit só, antes dessa regra. Reescrevê-lo exigiria force push no `main`, então ficou como está até o PH decidir.
