@@ -9,3 +9,4 @@ app/portal/out/
 app/portal/e2e/screenshots/
 app/portal/e2e/node_modules/
 tsconfig.tsbuildinfo
+app/portal/next-env.d.ts
