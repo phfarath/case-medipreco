@@ -248,6 +248,7 @@ class Estado:
             con.execute("UPDATE lote SET status=?, aceitas=?, rejeitadas=? WHERE id=?", (status, ok, len(val) - ok, lid))
         if ok:
             self.loja.versao += 1
+            self.avisar("lote_recebido", {"lote_id": lid, "org_id": org.org_id})
             self._pontuar(lid)
         out = self.resumo_lote(lid)
         out["colunas_ignoradas"] = ignoradas
