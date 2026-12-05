@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any, Literal
@@ -663,6 +664,8 @@ def __getattr__(nome: str):
     # `uvicorn api.app:app` cria o app só quando pedido (os testes usam criar_app com fixtures)
     if nome == "app":
         global app
-        app = criar_app(pasta=Path(__file__).resolve().parents[1] / "dados" / "workspace")
+        # MEDIPRECO_DADOS aponta para outra pasta de estado (o CI usa uma pasta temporária, limpa e isolada)
+        pasta = os.environ.get("MEDIPRECO_DADOS") or Path(__file__).resolve().parents[1] / "dados" / "workspace"
+        app = criar_app(pasta=Path(pasta))
         return app
     raise AttributeError(nome)
