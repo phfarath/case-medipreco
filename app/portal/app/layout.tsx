@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 
-export const metadata = { title: "Medipreço — faturamento", description: "Workspace do cliente e Studio (D3)" };
+export const metadata = { title: "Medipreço — faturamento", description: "Workspace do cliente e Studio da operação" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

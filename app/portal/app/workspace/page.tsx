@@ -405,7 +405,7 @@ function Contestacoes({ org, versao, abrir }: { org: string; versao: number; abr
               <tr key={c.id}>
                 <td>{data(c.criada_em)}</td>
                 <td><button className="link" onClick={() => abrir(c.ref)}>{c.ref}</button></td>
-                <td>{c.motivo}</td><td>{c.situacao}</td>
+                <td>{c.motivo}</td><td><SeloStatus s={c.situacao} /></td>
               </tr>
             ))}
           </tbody>
