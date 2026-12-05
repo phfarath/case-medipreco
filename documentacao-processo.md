@@ -798,6 +798,7 @@ Achado do D3 que o D2 não pegou: notas com várias linhas (a Aurora tem Base e 
 | D3.5 | Serviços: base efetiva (kit + eventos aceitos), lote → resumo → pendência por rejeição, correção pelo formulário, detector do D1 sobre a base efetiva, prévia "apurado até hoje" com o que pode mudar (hipóteses com impacto, pendências, lotes suspeitos, prazo), divergências, notas e ajustes | `app/api/servicos.py` | `test_api.py` |
 | D3.6 | Rotas FastAPI do workspace do cliente, da memória de cálculo (humana, caminho e versão do agente) e do Studio (conciliação, fechamento, retroativo, ajustes) | `app/api/app.py` | 20 testes de API |
 | D3.7 | Portal Next.js/TypeScript (export estático servido pelo FastAPI): login, workspace (início com prazos e prévia, movimentações, notas e divergências, contestações, memória) e Studio | `app/portal/` | `tsc` e `next build` sem erro; páginas e arquivos estáticos servidos pelo FastAPI (teste manual com o cliente HTTP). Next 15.5.29 e React 19.1.10, versões com a correção do CVE-2025-66478 |
+| D3.8 | Tornou a saída do `rodar_d2.py` reproduzível: em dev os segredos são sorteados por processo e a referência opaca do relatório mudava a cada execução; o script agora usa os segredos fixos do ambiente de teste | `app/rodar_d2.py` | duas execuções seguidas geram o mesmo arquivo; conferência com os scripts 06 e 07 continua OK |
 
 ## Fatos, hipóteses e decisões novos
 
