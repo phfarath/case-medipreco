@@ -52,10 +52,11 @@ Componentes objetivos (mesmo valor em toda a grade de hipóteses que afeta a lin
   componente:NF-01222/33.718.402-0001-95/D_metodo: 120.00 -> diferença de método: decisão de produto ou contrato
   componente:NF-01229/33.722.817-0001-32/D_metodo: 72.00 -> diferença de método: decisão de produto ou contrato
 
-Navegação: componente:NF-01313/nota/D_retro -> linha:804fd47d0e6e1009/L1 (versão para o agente, pessoas opacas)
+Navegação: componente:NF-01313/nota/D_retro -> linha:bc416c2b88161816564d0b2547443654/L1 (versão para o agente, pessoas opacas)
 {
+ "tipo": "caminho",
  "linha": {
-  "ref": "linha:804fd47d0e6e1009/L1",
+  "ref": "linha:bc416c2b88161816564d0b2547443654/L1",
   "cliente": "Delta Benefícios",
   "competencia": "2026-10",
   "item": "Mensalidade",
@@ -197,13 +198,12 @@ Navegação: componente:NF-01313/nota/D_retro -> linha:804fd47d0e6e1009/L1 (vers
   "total": 5055,
   "amostra": [
    {
-    "pessoa": "opaca:b89933d9638def2f",
+    "pessoa": "opaca:ab54594cf410cd264566f185",
     "tipo_pessoa": "titular",
     "peso": "1",
     "motivo": "31 dia(s) ativo(s) em 10/2026",
     "vinculos": [
      {
-      "cnpj": "60.184.533/0001-10",
       "inicio": "2025-04-24",
       "fim": null,
-      "plano": "Padrão"
+      "plano": 
