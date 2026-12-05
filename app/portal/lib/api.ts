@@ -6,15 +6,8 @@ export class ApiErro extends Error {
   }
 }
 
-export type Usuario = {
-  usuario_id: string;
-  nome: string;
-  org_id: string;
-  papeis: string[];
-  interno: boolean;
-  orgs: { org_id: string; nome: string; contratos: string[] }[];
-  hoje?: string;
-};
+import type { Usuario } from "./tipos";
+export type { Usuario } from "./tipos";
 
 const BASE = process.env.NEXT_PUBLIC_API ?? "";
 
@@ -30,7 +23,7 @@ export function sair() {
 
 type Opcoes = { method?: string; body?: unknown; form?: FormData };
 
-export async function api<T = any>(caminho: string, op: Opcoes = {}): Promise<T> {
+export async function api<T>(caminho: string, op: Opcoes = {}): Promise<T> {
   const method = op.method ?? (op.body || op.form ? "POST" : "GET");
   const headers: Record<string, string> = {};
   const t = token();
@@ -46,13 +39,24 @@ export async function api<T = any>(caminho: string, op: Opcoes = {}): Promise<T>
     sair();
     throw new ApiErro(401, "sessão expirada");
   }
-  const dados = await r.json().catch(() => null);
-  if (!r.ok) {
-    const msg = (dados && (dados.motivo || dados.detail)) || r.statusText;
-    throw new ApiErro(r.status, typeof msg === "string" ? msg : JSON.stringify(msg), dados);
-  }
+  const dados: unknown = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiErro(r.status, mensagemDeErro(dados, r.statusText), dados);
   return dados as T;
 }
+
+/** O FastAPI responde {detail: string | lista de erros de validação}; as rotas de negócio, {motivo, campo}. */
+export function mensagemDeErro(dados: unknown, padrao: string): string {
+  if (!dados || typeof dados !== "object") return padrao;
+  const d = dados as { motivo?: unknown; detail?: unknown };
+  const m = d.motivo ?? d.detail;
+  if (typeof m === "string") return m;
+  if (Array.isArray(m)) {
+    return m.map((x) => (x && typeof x === "object" && "msg" in x ? String((x as { msg: unknown }).msg) : String(x))).join("; ");
+  }
+  return padrao;
+}
+
+export const textoDoErro = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const refPath = (ref: string) => `/api/ref/${encodeURIComponent(ref)}`;
 export const caminhoPath = (ref: string) => `/api/caminho/${encodeURIComponent(ref)}`;
@@ -64,5 +68,8 @@ export const brl = (v: string | number | null | undefined) =>
   v === null || v === undefined
     ? "—"
     : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+export const dataHora = (s?: string | null) =>
+  s ? new Date(s).toLocaleString("pt-BR", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
 
 export const data = (s?: string | null) => (s ? new Date(s).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—");

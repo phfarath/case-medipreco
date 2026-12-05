@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, caminhoPath, PREFIXOS_REF, refPath } from "@/lib/api";
+import { api, ApiErro, caminhoPath, PREFIXOS_REF, refPath, textoDoErro } from "@/lib/api";
+import type { Json } from "@/lib/tipos";
 
 /** Navegador da memória de cálculo: cada referência no objeto vira link, com trilha de volta. */
 export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () => void }) {
   const [trilha, setTrilha] = useState<string[]>([inicial]);
-  const [obj, setObj] = useState<any>(null);
+  const [obj, setObj] = useState<Json | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [modo, setModo] = useState<"ref" | "caminho">("ref");
   const atual = trilha[trilha.length - 1];
@@ -14,9 +15,9 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
   useEffect(() => {
     setObj(null);
     setErro(null);
-    api(modo === "caminho" ? caminhoPath(atual) : refPath(atual))
+    api<Json>(modo === "caminho" ? caminhoPath(atual) : refPath(atual))
       .then(setObj)
-      .catch((e) => setErro(e.status === 404 ? "Referência não encontrada para a sua empresa." : e.message));
+      .catch((e) => setErro(e instanceof ApiErro && e.status === 404 ? "Referência não encontrada para a sua empresa." : textoDoErro(e)));
   }, [atual, modo]);
 
   const ir = (ref: string) => {
@@ -42,13 +43,13 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
         {aoFechar && <button onClick={aoFechar}>Fechar</button>}
       </div>
       {erro && <p className="erro">{erro}</p>}
-      {!obj && !erro && <p className="mudo">Carregando…</p>}
-      {obj && <Arvore v={obj} ir={ir} />}
+      {obj === null && !erro && <p className="mudo" role="status">Carregando…</p>}
+      {obj !== null && <Arvore v={obj} ir={ir} />}
     </div>
   );
 }
 
-function Arvore({ v, ir, nivel = 0 }: { v: any; ir: (r: string) => void; nivel?: number }) {
+function Arvore({ v, ir, nivel = 0 }: { v: Json | undefined; ir: (r: string) => void; nivel?: number }) {
   if (v === null || v === undefined) return <span className="mudo">—</span>;
   if (typeof v === "string") {
     return PREFIXOS_REF.test(v) ? <button className="link" onClick={() => ir(v)}>{v}</button> : <span>{v}</span>;
