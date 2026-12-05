@@ -19,6 +19,8 @@ from typing import Any, Callable
 
 from .base.base_vidas import BaseVidas
 from .base.repositorio import EXTRACAO
+from . import config
+from .acesso import Escopo, Indice
 from .core.contratos import ContratoVersao, carregar_clausulas
 from .core.memoria import Ref, clausulas_da_fonte, parametros_usados
 from .core.motor import Calculo
@@ -26,6 +28,10 @@ from .core.motor import Calculo
 
 class RefDesconhecida(LookupError):
     pass
+
+
+class AcessoNegado(RefDesconhecida):
+    """Fora do escopo do leitor. Herda de RefDesconhecida de propósito: para quem pergunta, não existe."""
 
 
 def _j(x: Any) -> Any:
@@ -39,43 +45,85 @@ def _j(x: Any) -> Any:
 
 
 class Rastreador:
+    """Índice das referências. Só registra; ler é sempre por uma Visao com Escopo (`rast.visao(escopo)`)."""
+
     def __init__(self, contratos: dict[str, ContratoVersao] | list[ContratoVersao], base: BaseVidas,
                  notas: list[dict] | None = None, clausulas: dict[tuple[str, int], dict] | None = None,
-                 sal_opaco: bytes = b"troque-em-producao"):
-        vs = contratos.values() if isinstance(contratos, dict) else contratos
+                 sal_opaco: bytes | None = None):
+        vs = list(contratos.values() if isinstance(contratos, dict) else contratos)
         self.contratos = {(c.contrato_id, c.versao): c for c in vs}
+        self.indice = Indice(vs)
         self.base = base
         self.notas = {n["nota_id"]: n for n in (notas or [])}
         self.clausulas = carregar_clausulas() if clausulas is None else clausulas
         self.calculos: dict[str, Calculo] = {}
-        self.extras: dict[str, Callable[[], dict]] = {}     # fechamentos, ajustes, componentes (registrados fora)
+        self.extras: dict[str, tuple[str | None, Callable[[], dict]]] = {}   # ref -> (org, carga)
         self._eventos = {e.evento_id: e for e in base.eventos}
         self._ev_pessoa: dict[str, list[int]] = {}
         for e in base.eventos:
             self._ev_pessoa.setdefault(e.pessoa_id, []).append(e.evento_id)
-        self._sal = sal_opaco
-        self._opacas: dict[str, str] = {}
+        self._lotes = base.lotes()
+        self._sal = sal_opaco if sal_opaco is not None else config.sal_opaco()
+        self._opacas: dict[tuple[str, str], str] = {}                     # (chave do escopo, opaca) -> ref
 
     # ---------------- registro ----------------
     def registrar(self, calculo: Calculo) -> str:
-        self.calculos[calculo.hash_resultado[:16]] = calculo
+        self.calculos[calculo.identidade] = calculo
         return calculo.ref
 
-    def registrar_objeto(self, ref: str, carga: Callable[[], dict] | dict) -> None:
-        """Para fechamentos, ajustes e componentes de conciliação, que vivem fora do motor."""
-        self.extras[ref] = carga if callable(carga) else (lambda c=carga: c)
+    def registrar_objeto(self, ref: str, carga: Callable[[], dict] | dict, *, cliente: str | None = None,
+                         org_id: str | None = None) -> None:
+        """Para fechamentos, ajustes e componentes de conciliação, que vivem fora do motor. Dono obrigatório."""
+        org = org_id or self.indice.por_cliente.get(cliente or "")
+        if org is None:
+            raise ValueError(f"{ref}: objeto registrado sem organização dona")
+        self.extras[ref] = (org, carga if callable(carga) else (lambda c=carga: c))
 
-    # ---------------- resolução ----------------
-    def resolver(self, ref: str, limite: int = 50, deslocamento: int = 0) -> dict:
-        if ref.startswith("opaca:"):
-            ref = self._de_opaca(ref)
+    def visao(self, escopo: Escopo) -> "Visao":
+        return Visao(self, escopo)
+
+    # ---------------- dono de cada referência ----------------
+    def org_de(self, ref: str) -> set[str]:
+        """Organizações donas do objeto. Vazio = ninguém (então ninguém lê)."""
         if ref in self.extras:
-            return {"ref": ref, "tipo": Ref.separar(ref)[0], **self.extras[ref]()}
+            return {self.extras[ref][0]}
+        tipo, ident = Ref.separar(ref)
+        ix = self.indice
+        if tipo in ("contrato", "clausula", "parametro"):
+            c, _ = self._contrato(ident)
+            return {ix.por_contrato[c.contrato_id]}
+        if tipo in ("calculo", "linha"):
+            calc = self.calculos.get(ident.partition("/")[0])
+            return {ix.por_cliente[calc.cliente]} if calc else set()
+        if tipo == "pessoa":
+            return {ix.por_cnpj[self._eventos[e].cnpj] for e in self._ev_pessoa.get(ident, [])
+                    if self._eventos[e].cnpj in ix.por_cnpj}
+        if tipo == "evento":
+            e = self._eventos.get(int(ident)) if ident.isdigit() else None
+            return {ix.por_cnpj[e.cnpj]} if e and e.cnpj in ix.por_cnpj else set()
+        if tipo == "lote":
+            l = self._lotes.get(ident)
+            return {ix.por_cliente[l.cliente]} if l and l.cliente in ix.por_cliente else set()
+        if tipo == "nota":
+            n = self.notas.get(ident)
+            return {ix.por_cliente[n["cliente"]]} if n and n["cliente"] in ix.por_cliente else set()
+        return set()
+
+    # ---------------- resolução (interna; de fora, só pela Visao) ----------------
+    def _resolver(self, ref: str, escopo: Escopo, limite: int = 50, deslocamento: int = 0) -> dict:
+        try:
+            donos = self.org_de(ref)
+        except (RefDesconhecida, KeyError, ValueError):
+            raise RefDesconhecida(ref) from None
+        if not any(escopo.permite(o) for o in donos):
+            raise AcessoNegado(ref)
+        if ref in self.extras:
+            return {"ref": ref, "tipo": Ref.separar(ref)[0], **self.extras[ref][1]()}
         tipo, ident = Ref.separar(ref)
         fn = getattr(self, f"_r_{tipo}", None)
         if fn is None:
             raise RefDesconhecida(ref)
-        out = fn(ident, limite=limite, deslocamento=deslocamento)
+        out = fn(ident, limite=limite, deslocamento=deslocamento, escopo=escopo)
         return {"ref": ref, "tipo": tipo, **out}
 
     def _contrato(self, ident: str) -> tuple[ContratoVersao, str]:
@@ -163,11 +211,12 @@ class Rastreador:
                                            "eventos": [Ref.evento(e) for e in f.eventos]} for f in pagina]},
                 "links": l.clausulas + l.parametros + [Ref.pessoa(f.pessoa_id) for f in pagina]}
 
-    def _r_pessoa(self, ident, **_):
+    def _r_pessoa(self, ident, escopo=None, **_):
         p = self.base.pessoas.get(ident)
         if p is None:
             raise RefDesconhecida(f"pessoa {ident}")
-        evs = self._ev_pessoa.get(ident, [])
+        evs = [e for e in self._ev_pessoa.get(ident, [])
+               if escopo.permite(self.indice.por_cnpj.get(self._eventos[e].cnpj))]
         return {"tipo_pessoa": p.tipo, "titular": Ref.pessoa(p.titular_id) if p.titular_id else None,
                 "eventos": [self._evento_dict(self._eventos[e]) for e in evs],
                 "links": [Ref.evento(e) for e in evs]}
@@ -186,7 +235,7 @@ class Rastreador:
         return {**d, "lote_anulado_em": anulado_em, "links": [d["pessoa"], d["lote"]]}
 
     def _r_lote(self, ident, **_):
-        l = self.base.lotes().get(ident)
+        l = self._lotes.get(ident)
         if l is None:
             raise RefDesconhecida(f"lote {ident}")
         anul = [a for a in self.base.anulacoes if ident in a.lotes]
@@ -204,11 +253,33 @@ class Rastreador:
             raise RefDesconhecida(f"nota {ident}")
         return {**n, "links": []}
 
+
+
+class Visao:
+    """O Rastreador visto por alguém: toda leitura confere o escopo, inclusive as referências opacas."""
+
+    def __init__(self, rast: Rastreador, escopo: Escopo):
+        self.rast = rast
+        self.escopo = escopo
+
+    # escrita delegada (registrar não expõe dado)
+    def registrar(self, calculo: Calculo) -> str:
+        return self.rast.registrar(calculo)
+
+    def registrar_objeto(self, ref, carga, **kw) -> None:
+        self.rast.registrar_objeto(ref, carga, **kw)
+
+    def resolver(self, ref: str, limite: int = 50, deslocamento: int = 0) -> dict:
+        if ref.startswith("opaca:"):
+            ref = self._de_opaca(ref)
+        return self.rast._resolver(ref, self.escopo, limite, deslocamento)
+
     # ---------------- caminho completo ----------------
     def caminho(self, ref_linha: str, max_vidas: int = 5) -> dict:
         """Árvore da cobrança até os eventos. Corta as vidas em `max_vidas` (o resto continua paginável)."""
         l = self.resolver(ref_linha, limite=max_vidas)
         return {
+            "tipo": "caminho",
             "linha": {k: l[k] for k in ("ref", "cliente", "competencia", "item", "quantidade", "valor", "definitiva",
                                         "hipoteses")},
             "passos": [{"texto": p["texto"],
@@ -221,32 +292,21 @@ class Rastreador:
 
     # ---------------- referências opacas (para o agente) ----------------
     def opaca(self, ref: str) -> str:
-        if ref not in self._opacas:
-            dig = hmac.new(self._sal, ref.encode(), hashlib.sha256).hexdigest()[:16]
-            self._opacas[ref] = f"opaca:{dig}"
-        return self._opacas[ref]
+        """HMAC do (escopo, ref) com o sal configurado: a mesma pessoa tem opacas diferentes em escopos
+        ou sessões diferentes, e uma opaca de um escopo não resolve em outro."""
+        chave = self.escopo.chave_opaca
+        dig = hmac.new(self.rast._sal, f"{chave}|{ref}".encode(), hashlib.sha256).hexdigest()[:24]
+        op = f"opaca:{dig}"
+        self.rast._opacas[(chave, op)] = ref
+        return op
 
     def _de_opaca(self, op: str) -> str:
-        for k, v in self._opacas.items():
-            if v == op:
-                return k
-        raise RefDesconhecida(op)
+        ref = self.rast._opacas.get((self.escopo.chave_opaca, op))
+        if ref is None:
+            raise RefDesconhecida(op)
+        return ref
 
     def para_agente(self, carga: Any) -> Any:
-        """Troca toda referência de pessoa e de evento por uma opaca (o evento carrega o pessoa_id) e tira o CNPJ
-        de vínculos individuais. Agregados, cláusulas, parâmetros e valores passam como estão."""
-        if isinstance(carga, dict):
-            out = {}
-            for k, v in carga.items():
-                if k == "pessoa_id":
-                    continue
-                if k in ("evento_inicio", "evento_fim") and isinstance(v, int):
-                    out[k] = self.opaca(Ref.evento(v))
-                else:
-                    out[k] = self.para_agente(v)
-            return out
-        if isinstance(carga, list):
-            return [self.para_agente(x) for x in carga]
-        if isinstance(carga, str) and (carga.startswith("pessoa:") or carga.startswith("evento:")):
-            return self.opaca(carga)
-        return carga
+        """Saída para o agente por lista de campos permitidos (ver saida_agente.py)."""
+        from .saida_agente import filtrar
+        return filtrar(carga, self.opaca)
