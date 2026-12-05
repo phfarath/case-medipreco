@@ -1,0 +1,11 @@
+# Dependências para rodar a API, os testes e o benchmark (CI usa este arquivo).
+# O SDK `anthropic` NÃO está aqui de propósito: sem chave o agente funciona com regras e templates.
+# Para testar um LLM real: pip install -r requirements-llm.txt e exporte ANTHROPIC_API_KEY.
+pydantic==2.13.5
+PyYAML==6.0.3
+fastapi==0.165.2
+starlette==1.7.0
+uvicorn==0.54.0
+python-multipart==0.0.32
+httpx==0.29.0
+pytest==9.1.1

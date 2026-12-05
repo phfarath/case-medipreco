@@ -1,0 +1,108 @@
+# CI do case: testes, validação financeira do D1/D2, build do portal e roteiro E2E no Chromium.
+# Sem segredos e sem dados de produção: a base é o kit do case (input/), o estado da API é uma pasta temporária
+# e o ambiente é "dev" (segredos sorteados por processo). Nenhuma chave de LLM é usada.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ARTEFATOS: ${{ github.workspace }}/artefatos
+      PYTHONDONTWRITEBYTECODE: "1"
+    defaults:
+      run:
+        shell: bash          # bash com -eo pipefail: um comando com tee não esconde a falha
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            app/portal/package-lock.json
+            app/portal/e2e/package-lock.json
+
+      - name: Instalar dependências Python
+        run: |
+          mkdir -p "$ARTEFATOS"
+          python -m pip install -r requirements.txt
+
+      - name: Testes (pytest)
+        run: python -m pytest -q --junitxml="$ARTEFATOS/pytest.xml" 2>&1 | tee "$ARTEFATOS/pytest.log"
+
+      - name: Validação financeira D1 e D2 (saídas iguais às versionadas)
+        run: |
+          python rodar_d1.py 2>&1 | tee "$ARTEFATOS/rodar_d1.log"
+          python rodar_d2.py 2>&1 | tee "$ARTEFATOS/rodar_d2.log"
+          git diff --stat --exit-code -- ../saidas | tee "$ARTEFATOS/saidas.diff"
+
+      - name: Benchmark de intenção (regras e Naive Bayes; LLM e Jev não medidos)
+        run: |
+          python -m bench.rodar_bench 2>&1 | tee "$ARTEFATOS/bench.log"
+          cp bench/resultado.md "$ARTEFATOS/bench-resultado.md"
+
+      - name: Build do portal (Next.js)
+        working-directory: app/portal
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build 2>&1 | tee "$ARTEFATOS/next-build.log"
+
+      - name: Subir a API com base limpa e isolada
+        run: |
+          export MEDIPRECO_DADOS="$(mktemp -d)"
+          MEDIPRECO_AMBIENTE=dev nohup python -m uvicorn api.app:app --host 127.0.0.1 --port 8000 \
+            > "$ARTEFATOS/uvicorn.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8000/api/usuarios-demo > /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/usuarios-demo > /dev/null
+          curl -fsS http://127.0.0.1:8000/ | grep -q "<html"
+
+      - name: Instalar Chromium (Playwright)
+        working-directory: app/portal/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Roteiro E2E no navegador
+        working-directory: app/portal/e2e
+        run: node roteiro.mjs 2>&1 | tee "$ARTEFATOS/e2e.log"
+
+      - name: Juntar evidências
+        if: always()
+        run: |
+          mkdir -p "$ARTEFATOS/screenshots"
+          cp -r portal/e2e/screenshots/. "$ARTEFATOS/screenshots/" 2>/dev/null || true
+          rm -f "$ARTEFATOS/screenshots/carga-delta-600.csv"
+
+      - name: Publicar evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-ci
+          path: artefatos/
+          retention-days: 30
+          if-no-files-found: warn
