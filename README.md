@@ -14,12 +14,15 @@ Case do processo seletivo da Medipreço (vaga AI Builder): fechamento mensal de 
 | `app/` | D1: base bitemporal, contratos versionados e motor determinístico, com 632 testes (ver `app/README.md`) |
 | `scripts/` | Scripts de análise das etapas v1 e v2 |
 | `saidas/` | Resultados gerados pelos scripts e pelo motor |
-| `input/` | Kit do case (não versionado; ver `.gitignore`) |
+| `input/` | Kit do case: enunciado, 6 contratos em PDF, base SQLite e CSVs |
 
 ## Rodar
 
 ```bash
-# coloque o kit do case em input/ (base.sqlite e PDFs)
 pip install pydantic pyyaml pytest
 cd app && python3 -m pytest -q && python3 rodar_d1.py
 ```
+
+## Commits
+
+Commits atômicos no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/): `tipo(escopo): descrição`.
