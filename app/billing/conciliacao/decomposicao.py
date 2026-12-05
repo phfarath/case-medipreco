@@ -35,6 +35,7 @@ from ..core.contratos import ContratoVersao
 from ..core.memoria import Ref
 from ..core.motor import Calculo, calcular
 from ..core.processo_atual import reproduzir_nota
+from ..core.selo import selar
 
 NomeComp = Literal["E_exec", "D_metodo", "D_janela", "D_retro"]
 COMPONENTES: tuple[NomeComp, ...] = ("E_exec", "D_metodo", "D_janela", "D_retro")
@@ -132,6 +133,7 @@ class LinhaConciliada(BaseModel):
     calculos: dict[str, str]          # K → ref da linha do motor (corte, emissao, hoje)
     faixa_R_emis: tuple[Decimal, Decimal]
     faixa_R_hoje: tuple[Decimal, Decimal]
+    selo: str = ""                    # D3: prova de que saiu do Core (ver core/selo.py)
 
     @property
     def ref(self) -> str:
@@ -257,9 +259,9 @@ def conciliar(notas: Iterable[dict], contratos: dict[str, ContratoVersao], base:
                   "D_janela": (refs["corte"], refs["emissao"]), "D_retro": (refs["emissao"], refs["hoje"])}
         comps = {k: Componente(nome=k, valor=comp0[k], faixa=faixa(k), hipoteses_que_mexem=mexem[k],
                                de=pontas[k][0], para=pontas[k][1]) for k in COMPONENTES}
-        linhas.append(LinhaConciliada(nota=ln, hipoteses={**c.hipoteses(), **h0}, C=ln.cobrado, **val0,
-                                      componentes=comps, calculos=refs,
-                                      faixa_R_emis=faixa("R_emis"), faixa_R_hoje=faixa("R_hoje")))
+        linhas.append(selar(LinhaConciliada(nota=ln, hipoteses={**c.hipoteses(), **h0}, C=ln.cobrado, **val0,
+                                            componentes=comps, calculos=refs,
+                                            faixa_R_emis=faixa("R_emis"), faixa_R_hoje=faixa("R_hoje"))))
     padrao = {cli: {**c.hipoteses(), **hipoteses.get(cli, {})} for cli, c in contratos.items()}
     return Conciliacao(hipoteses_padrao=padrao, linhas=linhas)
 
@@ -286,19 +288,19 @@ def registrar_no_rastreador(rast, conc: Conciliacao, base: BaseVidas, contratos:
     for l in conc.linhas:
         ln = l.nota
         c = contratos[ln.cliente]
-        rast.registrar_objeto(f"processo:{ln.nota_id}#{ln.chave_ref}", {
+        rast.registrar_objeto(f"processo:{ln.nota_id}#{ln.chave_ref}", cliente=ln.cliente, carga={
             "descricao": "processo de hoje reproduzido: foto do sistema em contagem_em, sem anulação explícita",
             "contagem_em": ln.contagem_em.isoformat(),
             "itens": [{k: (str(v) if isinstance(v, Decimal) else v) for k, v in reproduzir_nota(n, c, base).items()}
                       for n in ln.itens_nota],
             "valor": str(l.P), "links": [ln.ref]})
-        rast.registrar_objeto(l.ref, {
+        rast.registrar_objeto(l.ref, cliente=ln.cliente, carga={
             "cliente": ln.cliente, "competencia": ln.competencia, "nota": ln.ref, "cobrado": str(l.C),
             "P": str(l.P), "R_corte": str(l.R_corte), "R_emis": str(l.R_emis), "R_hoje": str(l.R_hoje),
             "total_emissao": str(l.total_emissao), "total_hoje": str(l.total_hoje), "hipoteses": l.hipoteses,
             "componentes": {k: str(v.valor) for k, v in l.componentes.items()},
             "links": [l.ref_componente(k) for k in COMPONENTES] + list(l.calculos.values())})
         for k, comp in l.componentes.items():
-            rast.registrar_objeto(l.ref_componente(k), {
+            rast.registrar_objeto(l.ref_componente(k), cliente=ln.cliente, carga={
                 **comp.model_dump(mode="json"), "cliente": ln.cliente, "competencia": ln.competencia,
                 "nota": ln.ref, "links": [comp.de, comp.para, l.ref]})

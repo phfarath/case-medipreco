@@ -29,6 +29,7 @@ class CompensacaoBravo(BaseModel):
     efetivo: Decimal
     preco: Decimal
     memoria: list[str]
+    selo: str = ""                                 # D3: prova de que saiu do Core (ver core/selo.py)
 
     @computed_field
     @property
@@ -87,4 +88,5 @@ def compensacao_bravo(contrato: ContratoVersao, competencia: str, base: BaseVida
                            efetivo=efetivo, preco=pr, memoria=memo)
     out.memoria.append(f"compensação 4.4 {brl(out.compensacao_44)} + correção de erro {brl(out.correcao_erro)} "
                        f"= {brl(out.total)}")
-    return out
+    from .selo import selar
+    return selar(out)
