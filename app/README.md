@@ -1,10 +1,10 @@
-# Billing Medipreço: D1 e D2 (base, motor, memória de cálculo, conciliação, fechamentos e ajustes)
+# Billing Medipreço: D1 a D3 (base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API e portal)
 
-Protótipo dos dias 1 e 2 do plano do `refinamento-v2.md` (seção 10). Python 3.12+, Pydantic 2, pytest. Sem rede, sem IA.
+Protótipo dos dias 1 a 3 do plano do `refinamento-v2.md` (seção 10). Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Sem IA.
 
 ```bash
 cd app
-python3 -m pytest -q        # 710 testes, cerca de 50 s
+python3 -m pytest -q        # 759 testes, cerca de 1 min
 python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
 python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
 ```
@@ -19,10 +19,13 @@ python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 0
 | `billing/rastreio.py` | D2: resolve qualquer referência e monta o caminho cobrança → cláusula → parâmetro → vida → evento → lote; versão opaca para o agente |
 | `billing/conciliacao/` | D2: execução, método, janela e retroativo por linha de nota, faixas por hipótese, agregados líquido e bruto |
 | `billing/fechamento/` | D2: fechamentos congelados, versionados e reproduzíveis em SQLite com triggers de imutabilidade |
+| `billing/acesso.py`, `billing/config.py`, `billing/saida_agente.py` | Revisão do D2: escopo por organização em toda leitura, segredos por ambiente, saída do agente por lista de campos permitidos |
+| `api/` | D3: login de demonstração e token, armazém do workspace (SQLite), ingestão de planilha, serviços e rotas FastAPI |
+| `portal/` | D3: portal Next.js (workspace do cliente e Studio), exportado como site estático e servido pelo FastAPI |
 | `billing/ajustes/` | D2: ajustes com aprovação humana e idempotência; Bravo em duas parcelas, sem dupla devolução |
 | `contratos/` | Os 6 contratos em YAML; cada parâmetro cita a cláusula e diz se é `confirmado` ou `hipotese`. `clausulas/` tem o texto literal extraído dos PDFs |
 | `dados/anulacoes.yaml` | Seed da anulação da carga Delta de 07/10 (conhecida em 09/10 16:05) |
-| `tests/` | D1: cláusulas (9.1), propriedades (9.2), regressão 27/28, valores de ouro, diferencial contra `scripts/regras_v2.py`. D2: memória, conciliação contra o script 06, fechamento, ajustes |
+| `tests/` | D1: cláusulas (9.1), propriedades (9.2), regressão 27/28, valores de ouro, diferencial contra `scripts/regras_v2.py`. D2: memória, conciliação contra o script 06, fechamento, ajustes. Revisão do D2: `test_revisao_d2.py`. D3: `test_api.py` |
 
 ## Uso
 
@@ -48,11 +51,43 @@ from billing.core.contratos import carregar_clausulas
 from billing.rastreio import Rastreador
 
 base, contratos, notas = carregar_base(), carregar_contratos(), carregar_notas()
+from billing.acesso import Escopo
+
 rast = Rastreador(contratos, base, notas, carregar_clausulas())
 conc = conciliar(notas, contratos, base, registrar=rast.registrar)
 registrar_no_rastreador(rast, conc, base, contratos)
-linha = conc.linhas[0]
-comp = rast.resolver(linha.ref_componente("D_retro"))      # componente -> cálculo de origem e de destino
-rast.caminho(comp["para"], max_vidas=3)                     # linha -> passos, cláusulas, parâmetros, vidas, eventos
-rast.para_agente(rast.caminho(comp["para"]))                # mesma árvore com pessoas e eventos opacos
+v = rast.visao(Escopo("op.ana", frozenset({"ORG-DELTA"}), sessao="s1"))   # toda leitura passa pelo escopo
+linha = next(l for l in conc.linhas if l.nota.cliente == "Delta Benefícios")
+comp = v.resolver(linha.ref_componente("D_retro"))         # componente -> cálculo de origem e de destino
+v.caminho(comp["para"], max_vidas=3)                        # linha -> passos, cláusulas, parâmetros, vidas, eventos
+v.para_agente(v.caminho(comp["para"]))                      # allowlist, sem CNPJ, pessoas e eventos opacos
+```
+
+Uma referência de outra organização dá `RefDesconhecida`, igual a uma que não existe.
+
+## API e portal (D3)
+
+```bash
+pip install fastapi uvicorn python-multipart
+cd app/portal && npm install && npm run build && cd ..   # opcional: gera portal/out, servido em /
+uvicorn api.app:app --reload                             # http://127.0.0.1:8000 (MEDIPRECO_AMBIENTE=dev por padrão)
+```
+
+Sem o build, a API funciona sozinha (documentação em `/docs`). O estado do workspace fica em `dados/workspace/` (fora do git).
+
+Usuários de demonstração (login só fora de produção): `rh.aurora`, `fin.aurora` e o mesmo para `bravo`, `cedro`, `delta`, `estrela`, `faro`; `op.ana` (operação, todas as empresas), `op.caio` (operação, só Aurora e Bravo), `aprov.bia` (aprovação).
+
+Jornada do RH: entrar como `rh.aurora`, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em Início. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/orgs/{org}/lotes` | Upload (RH). Devolve "Recebi N linhas, X aceitas, Y rejeitadas" e as rejeições |
+| `POST /api/pendencias/{id}/corrigir` | Corrige uma linha rejeitada pelo formulário |
+| `GET /api/orgs/{org}/previa` | Apurado até hoje, prazo e o que pode mudar, por contrato |
+| `GET /api/orgs/{org}/notas`, `/divergencias` | Notas emitidas, ajustes e divergências decompostas |
+| `POST /api/contestacoes` | Contesta uma cobrança pela referência |
+| `GET /api/ref/{ref}`, `/api/caminho/{ref}`, `/api/agente/ref/{ref}` | Memória de cálculo (humana, caminho, versão do agente) |
+| `/api/studio/...` | Conciliação, fechamentos e ajustes (operação propõe, outra pessoa aprova) |
+
+Toda escrita exige o cabeçalho `Idempotency-Key`. Nenhum corpo aceita valor em dinheiro nem nome de quem propõe ou aprova.
 ```
