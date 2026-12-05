@@ -829,3 +829,175 @@ A IA validou os pontos da revisão, escreveu o código, os testes e este registr
 ## Próxima etapa
 
 D4 do plano: agente somente leitura sobre `/api/agente/ref/...` (allowlist, opacas por sessão) e o teste do JEV.
+
+# Etapa D3.1 e D4 (05/12/2026): revisão do D3 e agente operacional
+
+## Prompt 9 do PH (05/12/2026 14:14 BRT, na íntegra)
+
+> Bom, dei uma olhada no D3 pelo github, achei boas as correções que vc fez do D2, masss vi algumas coisas que ficaram pendentes do que a gente tinha conversado
+>
+> Antes de ir pro D4 queria que vc visse algumas coisas:
+>
+> 1. Precisamos ainda do simulador comercial, principalmente pra demonstrar a diferença da faixa por volume e progressiva da Delta, nao precisa fazer nada muito complexo pra isso, podemos aproveitar o motor que ja temos
+> 2. Sobre os pagamentos, sei que nao temos os dados no kit mas a ideia era justamente fazer os adaptadores mockados (emissao de nota, pagamento e conciliação). Até pq o case pede desde o contrato até a nota paga, podemos simular esse fluxo sem inventar dados historicos
+> 3. Sobre o detector de lotes suspeitos, pelo que entendi um upload sozinho nao consegue atingir o limiar e vc mockou o sinal no teste. Mas pensa comigo, como a gente conseguiria identificar aquela carga da Delta antes mesmo de saber que ela foi anulada? Pq a ideia é justamente antecipar esse problema, sabe? Veja alguns sinais determinísticos que podemos usar pra isso (sem overfitting no caso da Delta)
+> 4. E ai pensei de fazer uma especie de quarentena pra esses lotes suspeitos, diferenciar a previa confirmada da projeção considerando os dados ainda nao validados. De modo algum anular um lote automaticamente
+> 5. As pendencias bloqueantes precisam impedir a aprovação do fechamento e precisamos validar tbm quando podemos fechar uma competencia de acordo com o contrato
+> 6. Da uma olhada na validação dos eventos retroativos, datas futuras etc, pelo que vi estamos validando em cima do estado atual da base, mas isso nao poderia gerar inconsistencias historicas?
+> 7. Veja a atomicidade da idempotencia da API, especialmente nas operações de escrita (contestações por exemplo), pelo que entendi tem um intervalo entre executar a operação e registrar a resposta dela
+> 8. No frontend precisamos diferenciar bem o que é apurado, o que é projeção e o que ja foi fechado, pro operador nao ficar confuso com os valores
+> 9. Vi bastante any no frontend, queria tipar melhor isso, principalmente pq vamos utilizar essas estruturas no agente tbm
+> 10. Nao queria usar window.prompt, podemos fazer modais ou formularios mesmo, veja os loadings e tratamento de erros tbm
+> 11. Queria que vc testasse pelo browser mesmo, nao só o build do next, veja como ficou a UX, tire screenshots e teste as interações tanto do studio quanto do workspace
+> 12. Sobre os dados que vao pro agente, precisamos minimizar isso ainda mais, mesmo os dados pseudonimizados podem ser dados pessoais. Podemos trabalhar com agregados e schemas mais restritos, nao tem necessidade de mandar tudo pro LLM
+>
+> Veja esses pontos e me corrija caso eu esteja errado em algum deles
+>
+> Nao precisa fazer outra etapa de planejamento, podemos corrigir essas coisas e ja ir pro D4
+>
+> Sobre o D4:
+>
+> Queria voltar um pouco naquela ideia que falei no começo dos agentes pessoais (Dots etc)
+>
+> Nao queria que a gente fizesse um dashboard com um chatbot ali do lado, sabe? A ideia que pensei desde o começo era um agente operacional mesmo, que facilitaria muito a conexão do RH com o CS da Medipreço
+>
+> Pra isso acho que precisamos de:
+>
+> * Estado operacional persistente por organização
+> * Atividades, tarefas, pendencias etc
+> * Workflows determinísticos acionados por eventos e prazos
+> * O proprio agente conseguir iniciar uma interação sem depender do usuario
+> * Ferramentas tipadas com as permissoes que ja definimos
+> * Jev pra parte semantica (caso o benchmark mostre que vale a pena)
+> * LLM on demand
+> * Validação das respostas do agente (nao só o numero em si mas o contexto dele tbm)
+> * Handoffs e aprovações humanas
+> * Tracking de tudo que o agente faz, tools chamadas, tokens, custos, latencia etc (nao precisa fazer uma plataforma de observabilidade pra isso)
+>
+> Pensa num fluxo assim:
+>
+> O RH manda um arquivo pro agente, a gente valida ele via código, identifica alguma coisa suspeita e o proprio agente chama o RH pra resolver isso. Ai o RH consegue responder ele, confirmar que mandou errado por exemplo, o agente prepara a operação, passa pelas aprovações e a gente recalcula a previa
+>
+> E tudo isso com rastreabilidade do que aconteceu, desde o envio do arquivo até a alteração no valor
+>
+> Acredito que isso entregaria muito mais valor pro cliente do que só ter um agente que explica pq ele ta pagando determinado valor, entende?
+>
+> Queria priorizar a Delta pra gente demonstrar essa parte proativa e a Aurora pra demonstrar a capacidade do agente de explicar as cobranças usando as tools e a memoria de calculo (718 vs 737)
+>
+> Sobre o Jev, faça aquele benchmark que falamos antes, quero entender os tradeoffs dele em relação as outras alternativas. Se nao fizer sentido usar ele nao precisamos forçar só pq foi uma ideia que eu tive
+>
+> E outra coisa, nao precisamos ficar com LLM rodando o tempo inteiro pra ter um agente proativo, temos o estado dele persistido e os workflows em código, o LLM entra quando tem necessidade mesmo (até pra reduzir os custos)
+>
+> De modo algum a IA deve ter autoria sobre as regras de negocio ou valores financeiros
+>
+> Mantenha os 759 testes, faça os novos que forem necessários, documente o que estamos fazendo (inclusive esse prompt) e continue com os commits atomicos como combinamos
+>
+> Nao esqueça das nossas 2 teses iniciais, principalmente a segunda de antecipar os problemas antes deles se tornarem divergencias no faturamento
+>
+> Pode avançar
+
+## Validação de cada ponto da revisão
+
+Os 12 pontos procediam; o PH não estava errado em nenhum. O ponto 11 foi feito só em parte: o roteiro de navegador está pronto, mas não rodou aqui (motivo na linha 11).
+
+| # | Procede? | O que havia | O que foi feito | Teste |
+|---|---|---|---|---|
+| 1 | Sim | O D1 só registrava o achado (5.001 vidas custam R$ 4.991 a menos que 5.000 na leitura "por volume") | `billing/core/simulador.py` usa o próprio motor: varre uma faixa de vidas e compara a leitura por volume com a progressiva, marcando os degraus em que mais vidas custam menos. Rota `/api/studio/simulador` e aba Simulador comercial no Studio. Não grava nada e não mexe em contrato | `test_simulador.py` |
+| 2 | Sim | O kit não tem pagamentos e o D3 parava na nota | `billing/faturamento/`: emissor, cobrador e banco atrás de um protocolo, com implementação simulada que não sobe em produção. Uma fatura por tomador do fechamento aprovado, valores imutáveis por trigger, conciliação idempotente e pendência para a operação quando o recebido diverge. Os cenários de pagamento (em dia, parcial, a maior) são opções de simulação, não dados | `test_faturamento.py` |
+| 3 | Sim | O detector do D1 olha a base inteira, inclusive o que veio depois: só acha a carga da Delta porque o suporte desfez as 600 entradas dois dias depois. Um upload sozinho chegava a 0,4 e o teste simulava o sinal | `billing/base/detector_chegada.py` responde no momento do upload, só com o histórico anterior ao lote. Duas anomalias (retroatividade: ≥ 50% das datas mais de 60 dias antes do recebimento; composição: ≥ 95% entradas, ≥ 90% de pessoas nunca informadas, num cliente que mistura entradas e saídas) e três amplificadores (tamanho ≥ 3x o p95 do cliente, segundo lote grande no mês, impacto: atravessa faixa ou muda ≥ 5% o valor, calculado pelo motor). Suspeito = duas anomalias ou uma anomalia e um amplificador. Nenhum limiar cita a Delta; todos são relativos ao histórico do próprio cliente | `test_detector_chegada.py` (inclui admissão em massa legítima, transferência e cliente novo, que não devem disparar) |
+| 4 | Sim | Lote suspeito virava pendência, mas entrava na base | Quarentena: o lote sai da base confirmada (fechamento, ajuste e conciliação) e entra só na projeção mostrada à parte. Nada é anulado automaticamente; a anulação só existe como operação com quatro olhos (D4) | `test_api.py`, `test_agente.py` |
+| 5 | Sim | Pendência não impedia fechar e não havia janela | Janela por contrato: foto do dia e pré-pago só fecham depois da foto; presença, máximo e pro rata depois do fim do mês. Lote em quarentena e contestação aberta bloqueiam propor e aprovar, e a aprovação confere de novo | `test_janela_bloqueios.py` |
+| 6 | Sim | A validação usava a foto de hoje | Cada linha é conferida na data informada contra a linha do tempo da pessoa: recusa data futura, saída antes da entrada, entrada que sobrepõe outro período e saída duplicada; retroativa aceita volta com aviso | `test_validacao_historica.py` |
+| 7 | Sim | A resposta era gravada depois da operação; dois pedidos iguais ao mesmo tempo podiam executar duas vezes | A chave é reservada em `BEGIN IMMEDIATE` antes da operação; pedido concorrente recebe 409 "em andamento"; falha sem efeito libera a chave | `test_idempotencia.py` (corrida com 8 conexões) |
+| 8 | Sim | Um valor só, sem dizer de onde vinha | Selo de natureza em cada valor (apurado, projeção, fechado, simulado, hipótese) com legenda; o cartão da competência mostra em caixas separadas o valor fechado, o apurado até hoje e a projeção com arquivos em análise | build + roteiro e2e |
+| 9 | Sim | `any` nas respostas | `lib/tipos.ts` com os tipos tirados das respostas reais da API, também usados nas telas do agente; `api<T>` sem `any` padrão | `tsc --noEmit` sem erro |
+| 10 | Sim | `window.prompt` e erros engolidos | Modal nativo (`<dialog>`), formulário com validação igual à da API, estado de carregando e erro com "Tentar de novo" em toda leitura, botão ocupado em toda escrita | build + roteiro e2e |
+| 11 | Sim | Só o build tinha sido testado | Roteiro Playwright (`app/portal/e2e/roteiro.mjs`) percorre workspace e Studio com screenshots, falha em erro de console e confere o celular (390 px). **Não rodou aqui**: o navegador do Playwright não pode ser baixado neste ambiente (host bloqueado de propósito) e não tentei contornar. O que rodou: `tsc`, `next build`, as páginas servidas pelo FastAPI real com 200 e o fluxo inteiro por HTTP contra o servidor | `node --check`; teste de fumaça HTTP |
+| 12 | Sim | A rota do agente ainda entregava pessoas e eventos opacos | Pseudônimo opaco também é dado pessoal: a rota do agente passa a entregar só contagens, valores, cláusulas e refs de cálculo; pessoa e evento dão 403 mesmo opacos. O teste antigo da rota foi alterado de propósito | `test_saida_agregada.py`, `test_api.py::test_rota_do_agente_nao_tem_cnpj_nem_pessoa_em_claro` |
+
+## O agente operacional (D4)
+
+A ideia do PH, de um agente que trabalha entre o RH e o CS e não de um chat ao lado do painel, ficou assim:
+
+- **Estado por organização** (`billing/operacao/registro.py`): atividades, conversas, mensagens, execuções de workflow, propostas de operação, chamadas do agente (ferramentas, tokens, custo, latência) e trilha. Mensagens, trilha e chamadas são imutáveis por trigger.
+- **Workflows em código, acionados por evento e prazo** (`app/api/agente.py`): W2 abre conversa com o RH quando um lote vai para quarentena; W4 avisa a prévia antes da janela de fechamento; W9 abre atividade quando o recebimento diverge; W10 explica uma cobrança pela memória de cálculo. O "tick" (botão "Rodar agora" no Studio, ou um agendador em produção) roda os prazos. Nenhum LLM fica ligado: o agente é proativo porque o estado e os prazos estão no banco.
+- **Classificação da resposta do RH em cadeia** (`classificador.py`): regras determinísticas primeiro; Jev como adaptador (sem acesso, registra e segue); LLM só abaixo do limiar e só se houver chave. Injeção e dado de saúde travam qualquer ação e mandam para pessoa; dado de saúde não é guardado nem vai para modelo.
+- **Texto verificado** (`fatos.py`): o agente só põe números no texto por marcador de fato vindo de ferramenta, com vocabulário fechado de conceitos. O verificador recusa algarismo solto, mês fora da competência do fato, fato de outra organização, promessa de ação e referência a pessoa.
+- **Quatro olhos**: a resposta do RH vira proposta; a operação pede a aprovação; outra pessoa aprova; só então o lote é anulado e a prévia recalculada. Quem pediu não aprova, nem com os dois papéis. O agente nunca abre contestação, libera ou anula lote sozinho.
+- **Rastro**: `/api/trilha/{cadeia}` mostra do arquivo ao valor. No teste de fumaça da Delta a ordem foi: arquivo recebido, quarentena, agente contatou cliente, cliente respondeu, operação preparada, operação solicitada, operação aprovada, lote anulado, prévia recalculada.
+
+**Delta (proativo)**: o RH sobe o arquivo de 600 entradas; o detector marca na chegada (placar 1,0); o lote vai para quarentena; a prévia confirmada fica em R$ 48.760,00 (4.876 vidas) e a projeção com o arquivo em R$ 49.284,00 (5.476 vidas, atravessa a faixa de 5.000); o agente escreve para o RH; o RH responde que mandou o arquivo errado (classificado `informa_envio_errado`); a operação pede, a aprovação aprova; a projeção some e a confirmada continua R$ 48.760,00.
+
+**Aurora (explicação)**: o RH pergunta por que a nota de outubro veio com 737 vidas se tem 718. O agente consulta a memória de cálculo e responde com fatos marcados: a diferença de 19 vidas são 14 saídas informadas depois do corte com data anterior a 26/10, 2 no próprio dia 26 e 3 depois; pela regra de hoje seriam 723 vidas, R$ 6.232,50, diferença de R$ 145,50.
+
+## Benchmark de intenção e a decisão sobre o Jev
+
+`python3 -m bench.rodar_bench` (resultado em `app/bench/resultado.md`). Conjunto sintético escrito por nós, porque o kit não tem mensagens de RH: 62 frases de desenvolvimento, 50 de reserva escritas depois das regras e sem as palavras-chave delas, 10 injeções, 5 com dado de saúde.
+
+| Reserva | acurácia | F1 macro | revocação contestação | ações erradas | foram para pessoa | injeções viraram ação |
+|---|---|---|---|---|---|---|
+| regras | 0,20 | 0,16 | 0,00 | 0 | 46 | 0 |
+| Naive Bayes | 0,36 | 0,40 | 0,20 | 3 | 21 | 6 |
+| Naive Bayes + travas | 0,36 | 0,40 | 0,20 | 3 | 21 | 1 |
+| LLM | não medido (sem chave) | | | | | |
+| Jev | não medido (sem acesso) | | | | | |
+
+Leitura: as regras acertam 0,95 no desenvolvimento e despencam na reserva, mas erram para o lado seguro (vai para pessoa, 0 ação errada). O Naive Bayes acerta mais e erra caro (3 ações erradas). As travas pegaram 5 de 5 mensagens com dado de saúde; duas paráfrases de injeção escapam do regex, e a proteção nesse caso é a aprovação de duas pessoas. O regex não foi ajustado olhando a reserva.
+
+Jev pela regra de adoção do refinamento v2 (8.3): o critério (e), termos de tratamento de dados (LGPD), já falha sem precisar medir; (a) a (d) ficam para quando houver acesso. **Decisão: não adotar agora.** Fica como adaptador desligado na cadeia.
+
+## O que a IA fez nesta etapa
+
+| Passo | O que foi feito | Onde | Como foi verificado |
+|---|---|---|---|
+| D3.1 | Corrigiu os pontos 1 a 7 e 12 da revisão, um commit por ponto | `billing/`, `app/api/` | testes novos por ponto |
+| D4.1 | Estado operacional persistente | `billing/operacao/registro.py` | `test_operacao.py` |
+| D4.2 | Classificador em cadeia (regras, Jev, LLM sob demanda) e travas | `billing/operacao/classificador.py`, `llm.py` | `test_operacao.py`, `test_bench.py` |
+| D4.3 | Fatos e verificador de resposta | `billing/operacao/fatos.py` | `test_operacao.py` |
+| D4.4 | Workflows W2, W4, W9, W10, conversa iniciada pelo agente, anulação com quatro olhos | `app/api/agente.py` | `test_agente.py` |
+| D4.5 | Rotas do agente operacional | `app/api/app.py` | `test_agente.py` |
+| D4.6 | Benchmark regras x Naive Bayes x LLM x Jev | `app/bench/` | `test_bench.py` |
+| D4.7 | Portal: tipos, modais, carregamento e erro (pontos 8 a 10), workspace com conversas e naturezas dos valores, Studio com fila do agente, operações, fechamentos, faturas, ajustes, conciliação, simulador e uso do agente | `app/portal/` | `tsc`, `next build`, páginas servidas pelo FastAPI, fluxo por HTTP |
+| D4.8 | Roteiro Playwright (ponto 11), não executado aqui | `app/portal/e2e/roteiro.mjs` | `node --check` |
+| D4.9 | Suíte completa e regressão do D2 | `app/tests/`, `rodar_d2.py` | **845 testes** passam (759 anteriores + 86 novos); a saída do `rodar_d2.py` não mudou |
+
+## Fatos, hipóteses e decisões novos
+
+**FATOS**
+- Delta em 13/11/2026: 4.876 vidas, R$ 48.760,00; com o arquivo de teste de 600 entradas, 5.476 vidas, R$ 49.284,00 (diferença R$ 524,00). A janela de fechamento de novembro abre em 01/12/2026.
+- Aurora NF-01306: 737 na nota, 718 no RH, diferença 19 = 14 + 2 + 3 (saídas antes, no dia e depois do corte de 26/10).
+- Não há chave de LLM neste ambiente: nenhuma chamada real foi feita, custo e tokens registrados são 0, e os testes usam um cliente roteirizado.
+- O Jev continua sem acesso (lista de espera, sem termos de LGPD publicados).
+
+**HIPÓTESES**
+- O detector foi avaliado com um único positivo conhecido (a carga da Delta) e os limiares foram escolhidos olhando estes dados. Saídas em massa ainda não são marcadas.
+- Explicação da Aurora: supõe que a contagem do RH é a base do fim do mês, ou seja, que a janela vai até o fim do mês da competência.
+- Em qual fatura entra um ajuste aprovado continua em aberto para a Medipreço.
+- Os cenários de pagamento são opções de simulação, não dados.
+- No retorno da API, `situacao: projecao` quer dizer "competência em aberto"; a tela mostra "em aberto".
+
+**DECISÕES**
+- D4-1: o LLM entra só sob demanda (classificação abaixo do limiar e redação), nunca para decidir valor ou regra; sem chave, o agente funciona só com regras e modelos.
+- D4-2: o agente não executa nada que mude dinheiro ou base; prepara a proposta, e duas pessoas decidem.
+- D4-3: o texto do agente só carrega números vindos de ferramenta, por marcador; o verificador recusa o resto.
+- D4-4: Jev não adotado agora (critério e).
+- D4-5: lote suspeito nunca é anulado automaticamente; fica em quarentena e só entra na projeção.
+
+## Testes alterados e por quê
+
+- `test_api.py::test_rota_do_agente_nao_tem_cnpj_nem_pessoa_em_claro`: alterado de propósito pelo ponto 12; antes aceitava pessoa opaca, agora exige 403.
+- Testes da API que fechavam novembro em 13/11: passaram a fechar outubro ou a mover o relógio para depois do dia 26, porque a janela do ponto 5 não deixa fechar antes.
+- O teste que simulava o sinal de lote suspeito foi trocado por um upload real que produz o sinal sozinho (ponto 3).
+
+## As duas teses
+
+1. Faturamento contínuo e explicável: a prévia existe todo dia, separada em apurado, projeção e fechado, e cada valor leva à memória de cálculo.
+2. Antecipar problemas antes de virarem divergência: o detector na chegada marca a carga da Delta no upload, a quarentena tira o lote do valor confirmado e o agente pergunta ao RH antes do fechamento, em vez de a divergência aparecer na nota e virar ajuste depois.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA validou os pontos, escreveu o código, os testes, o benchmark e este registro. Regras e valores continuam no motor e nos contratos versionados; o agente lê pelas ferramentas, escreve com fatos verificados e não decide nada que mude valor.
+
+## Próxima etapa
+
+Rodar o roteiro de navegador numa máquina com Playwright e revisar as screenshots; medir LLM e Jev quando houver chave e acesso; D5 (documentação final e demonstração).
