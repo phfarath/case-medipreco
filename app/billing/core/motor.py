@@ -19,6 +19,7 @@ from pydantic import BaseModel, computed_field
 from ..base.base_vidas import BaseVidas, ativo_em, dias_ativos
 from .contratos import ContratoVersao, dec
 from .dinheiro import brl, r2, ratear
+from .memoria import Fundamento, Memoria, ParamUsado, Passo, Ref, Vinculo, parametros_usados
 
 
 class Linha(BaseModel):
@@ -28,6 +29,17 @@ class Linha(BaseModel):
     quantidade: Decimal
     valor_unitario: Decimal | None
     valor: Decimal
+    # --- D2: rastreabilidade (não entram no hash_resultado, que segue igual ao D1) ---
+    id: str = ""                                   # id local no cálculo (L1, L2...); ref completa em Calculo.ref_linha
+    clausulas: list[str] = []
+    parametros: list[str] = []
+    hipoteses: list[str] = []                      # nomes dos parâmetros em hipótese que afetam esta linha
+    fundamentos: list[Fundamento] = []             # as vidas que somam `quantidade` (soma dos pesos)
+
+    @computed_field
+    @property
+    def definitiva(self) -> bool:
+        return not self.hipoteses
 
 
 class Calculo(BaseModel):
@@ -41,6 +53,36 @@ class Calculo(BaseModel):
     hipoteses_usadas: dict[str, Any]
     lotes_anulados: list[str]
     hash_conhecimento: str
+    # --- D2 ---
+    passos: list[Passo] = []
+    parametros: dict[str, ParamUsado] = {}
+
+    @computed_field
+    @property
+    def ref(self) -> str:
+        """Referência estável do cálculo: muda se mudar qualquer entrada ou resultado."""
+        return f"calculo:{self.hash_resultado[:16]}"
+
+    def ref_linha(self, linha: "Linha | str") -> str:
+        lid = linha if isinstance(linha, str) else linha.id
+        return f"linha:{self.hash_resultado[:16]}/{lid}"
+
+    @computed_field
+    @property
+    def hash_memoria(self) -> str:
+        """Hash da explicação inteira (passos, parâmetros e fundamentos). Dois cálculos com o mesmo
+        hash_resultado e hash_memoria diferente chegaram ao mesmo valor por caminhos diferentes."""
+        corpo = {
+            "resultado": self.hash_resultado,
+            "passos": [p.model_dump(mode="json") for p in self.passos],
+            "parametros": {k: v.model_dump(mode="json") for k, v in self.parametros.items()},
+            "linhas": [{"id": l.id, "clausulas": l.clausulas, "parametros": l.parametros, "hipoteses": l.hipoteses,
+                        "fundamentos": [[f.pessoa_id, str(f.peso), f.motivo,
+                                         [[v.cnpj, str(v.inicio), str(v.fim), v.plano, v.evento_inicio, v.evento_fim]
+                                          for v in f.vinculos]] for f in l.fundamentos]}
+                       for l in self.linhas],
+        }
+        return hashlib.sha256(json.dumps(corpo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     @computed_field
     @property
@@ -134,31 +176,51 @@ def preco_faixas(q: int, faixas: list[dict], modo: str) -> tuple[Decimal, Decima
     return r2(tot), None, "progressiva: " + " + ".join(partes)
 
 
+# ---------------- fundamentos ----------------
+def _fund(pessoas, pid: str, vinculos: list[tuple[str, Any]], peso, motivo: str) -> Fundamento:
+    vs = tuple(Vinculo.model_construct(cnpj=cn, inicio=iv.inicio, fim=iv.fim, plano=iv.plano,
+                                       evento_inicio=iv.evento_inicio, evento_fim=iv.evento_fim)
+               for cn, iv in vinculos)
+    return Fundamento.model_construct(pessoa_id=pid, tipo_pessoa=pessoas[pid].tipo, peso=Decimal(peso),
+                                      vinculos=vs, motivo=motivo)
+
+
 # ---------------- regras ----------------
-def _foto_dia(c, comp, V, memo):
+def _foto_dia(c, comp, V, pessoas, m: Memoria):
     d = dia_apuracao(comp, c.p("dia_apuracao"), c.p("corte"))
     pp = _por_pessoa(_ativos_no_dia(V, d))
     precos = {k: dec(v) for k, v in c.p("precos").items()}
     tom = c.tomadores[0].cnpj
-    memo.append(f"{c.params['dia_apuracao'].fonte}: vidas ativas em {d.isoformat()} (pessoas distintas, {len(c.cnpjs)} CNPJ(s)) = {len(pp)}")
+    motivo = f"ativa em {d.isoformat()}"
+    planos = list(precos) if "*" not in precos else ["*"]
+    ids = [f"L{i + 1}" for i in range(len(planos))]
+    m.add(f"{c.params['dia_apuracao'].fonte}: vidas ativas em {d.isoformat()} (pessoas distintas, {len(c.cnpjs)} CNPJ(s)) = {len(pp)}",
+          m.cl("dia_apuracao", "corte"), m.pr("dia_apuracao", "corte", "saida"), tuple(ids), len(pp))
     if "*" in precos:
         q = len(pp)
         cobr = max(q, c.p("minimo_vidas"))
         if cobr > q:
-            memo.append(f"{c.params['minimo_vidas'].fonte}: {q} abaixo do mínimo; cobra {cobr} vidas")
+            m.add(f"{c.params['minimo_vidas'].fonte}: {q} abaixo do mínimo; cobra {cobr} vidas",
+                  m.cl("minimo_vidas"), m.pr("minimo_vidas"), ("L1",), cobr)
         v = r2(cobr * precos["*"])
-        memo.append(f"{c.params['precos'].fonte}: {cobr} × {brl(precos['*'])} = {brl(v)}")
-        return [Linha(cnpj_tomador=tom, item="Mensalidade", base_calculo="vidas", quantidade=Decimal(cobr),
-                      valor_unitario=precos["*"], valor=v)]
+        m.add(f"{c.params['precos'].fonte}: {cobr} × {brl(precos['*'])} = {brl(v)}",
+              m.cl("precos"), m.pr("precos"), ("L1",), cobr, v)
+        fund = [_fund(pessoas, p, [iv], 1, motivo) for p, iv in sorted(pp.items())]
+        return [Linha(id="L1", cnpj_tomador=tom, item="Mensalidade", base_calculo="vidas", quantidade=Decimal(cobr),
+                      valor_unitario=precos["*"], valor=v, fundamentos=fund)]
     if c.p("minimo_vidas"):
         raise ValueError("mínimo de vidas com preço por plano não está definido em nenhum contrato")
     linhas = []
-    for plano, pr in precos.items():
-        q = sum(1 for _, iv in pp.values() if iv.plano == plano)
+    extra = ("dependentes_seguem_titular",) if "dependentes_seguem_titular" in c.params else ()
+    for lid, (plano, pr) in zip(ids, precos.items()):
+        sel = sorted((p, ci) for p, ci in pp.items() if ci[1].plano == plano)
+        q = len(sel)
         v = r2(q * pr)
-        memo.append(f"{c.params['precos'].fonte}: plano {plano}: {q} × {brl(pr)} = {brl(v)}")
-        linhas.append(Linha(cnpj_tomador=tom, item=f"Mensalidade Plano {plano}", base_calculo="vidas",
-                            quantidade=Decimal(q), valor_unitario=pr, valor=v))
+        m.add(f"{c.params['precos'].fonte}: plano {plano}: {q} × {brl(pr)} = {brl(v)}",
+              m.cl("precos", *extra), m.pr("precos", *extra), (lid,), q, v)
+        linhas.append(Linha(id=lid, cnpj_tomador=tom, item=f"Mensalidade Plano {plano}", base_calculo="vidas",
+                            quantidade=Decimal(q), valor_unitario=pr, valor=v,
+                            fundamentos=[_fund(pessoas, p, [ci], 1, f"{motivo} no plano {plano}") for p, ci in sel]))
     return linhas
 
 
@@ -166,83 +228,121 @@ def _titulares_ativos(c, V, pessoas, d):
     return sorted(p for p in _por_pessoa(_ativos_no_dia(V, d)) if pessoas[p].tipo == "titular")
 
 
-def _prepago(c, comp, V, pessoas, memo):
+def _prepago(c, comp, V, pessoas, m: Memoria):
     ref = mes_anterior(comp)
     d = dia_apuracao(ref, c.p("dia_apuracao"), c.p("corte"))
-    q = len(_titulares_ativos(c, V, pessoas, d))
+    pp = _por_pessoa(_ativos_no_dia(V, d))
+    tit = sorted(p for p in pp if pessoas[p].tipo == "titular")
+    q = len(tit)
     pr = dec(c.p("preco"))
     v = r2(q * pr)
-    memo.append(f"cl. 4.3: competência {comp} é cobrada antecipada com os titulares ativos em {d.isoformat()} = {q}")
-    memo.append(f"cl. 4.2: dependentes não entram; cl. 4.1: {q} × {brl(pr)} = {brl(v)}")
-    memo.append("cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha")
-    return [Linha(cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade antecipada", base_calculo="titulares",
-                  quantidade=Decimal(q), valor_unitario=pr, valor=v)]
+    m.add(f"cl. 4.3: competência {comp} é cobrada antecipada com os titulares ativos em {d.isoformat()} = {q}",
+          m.cl("4.3"), m.pr("dia_apuracao", "corte", "saida"), ("L1",), q)
+    m.add(f"cl. 4.2: dependentes não entram; cl. 4.1: {q} × {brl(pr)} = {brl(v)}",
+          m.cl("4.2", "4.1"), m.pr("base", "preco"), ("L1",), q, v)
+    m.add("cl. 4.4: a compensação do mês de referência sai em compensacao_bravo(), não nesta linha", m.cl("4.4"),
+          m.pr("criterio_efetivo"))
+    fund = [_fund(pessoas, p, [pp[p]], 1, f"titular ativo em {d.isoformat()}") for p in tit]
+    return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade antecipada", base_calculo="titulares",
+                  quantidade=Decimal(q), valor_unitario=pr, valor=v, fundamentos=fund)]
 
 
-def _presenca_faixa(c, comp, V, memo):
+def _presenca_faixa(c, comp, V, pessoas, m: Memoria):
     ini, fim = mes(comp)
-    pp = defaultdict(int)
-    for (p, _), ints in V.items():
-        pp[p] += dias_ativos(ints, ini, fim)
-    q = sum(1 for d in pp.values() if d >= c.p("presenca_minima_dias"))
+    pp: dict[str, int] = defaultdict(int)
+    vincs: dict[str, list] = defaultdict(list)
+    for (p, cn), ints in V.items():
+        dd = dias_ativos(ints, ini, fim)
+        pp[p] += dd
+        if dd:
+            vincs[p] += [(cn, iv) for iv in ints if iv.inicio <= fim and (iv.fim is None or iv.fim >= ini)]
+    minimo = c.p("presenca_minima_dias")
+    sel = sorted(p for p, d in pp.items() if d >= minimo)
+    q = len(sel)
     v, unit, txt = preco_faixas(q, c.p("faixas"), c.p("faixa"))
-    memo.append(f"cl. 7.2: vidas com ao menos {c.p('presenca_minima_dias')} dia ativo entre {ini} e {fim} = {q}")
-    memo.append(f"cl. 7.1: {txt} = {brl(v)}")
-    return [Linha(cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade", base_calculo="vidas",
-                  quantidade=Decimal(q), valor_unitario=unit, valor=v)]
+    m.add(f"cl. 7.2: vidas com ao menos {minimo} dia ativo entre {ini} e {fim} = {q}",
+          m.cl("7.2"), m.pr("presenca_minima_dias", "saida"), ("L1",), q)
+    m.add(f"cl. 7.1: {txt} = {brl(v)}", m.cl("7.1"), m.pr("faixas", "faixa"), ("L1",), q, v)
+    fund = [_fund(pessoas, p, vincs[p], 1, f"{pp[p]} dia(s) ativo(s) em {ini:%m/%Y}") for p in sel]
+    return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade", base_calculo="vidas",
+                  quantidade=Decimal(q), valor_unitario=unit, valor=v, fundamentos=fund)]
 
 
-def _pro_rata(c, comp, V, memo):
+def _pro_rata(c, comp, V, pessoas, m: Memoria):
     ini, fim = mes(comp)
     n = (fim - ini).days + 1 if c.p("divisor") == "dias_mes" else int(c.p("divisor"))
     pr = dec(c.p("preco"))
-    dias = [min(dias_ativos(ints, ini, fim), n) for ints in V.values()]
-    dias = [d for d in dias if d > 0]
+    por_chave = []
+    for (p, cn), ints in sorted(V.items()):
+        dd = min(dias_ativos(ints, ini, fim), n)
+        if dd > 0:
+            por_chave.append((p, cn, ints, dd))
+    dias = [x[3] for x in por_chave]
     vd = sum(dias)
     if c.p("arredondamento") == "no_total":
         v = r2(pr * vd / n)
     else:
         v = sum((r2(pr * d / n) for d in dias), Decimal("0.00"))
-    memo.append(f"cl. 4.2: {len(dias)} vidas somam {vd} vidas-dia em {ini:%m/%Y}; divisor {n} ({c.p('divisor')})")
-    memo.append(f"cl. 4.1: {brl(pr)} × {vd} / {n} = {brl(v)} (arredondamento {c.p('arredondamento')})")
-    return [Linha(cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade pró-rata", base_calculo="vidas-dia",
-                  quantidade=Decimal(vd), valor_unitario=None, valor=v)]
+    m.add(f"cl. 4.2: {len(dias)} vidas somam {vd} vidas-dia em {ini:%m/%Y}; divisor {n} ({c.p('divisor')})",
+          m.cl("4.2"), m.pr("divisor", "saida"), ("L1",), vd)
+    m.add(f"cl. 4.1: {brl(pr)} × {vd} / {n} = {brl(v)} (arredondamento {c.p('arredondamento')})",
+          m.cl("4.1"), m.pr("preco", "arredondamento"), ("L1",), vd, v)
+    fund = [_fund(pessoas, p, [(cn, iv) for iv in ints if iv.inicio <= fim and (iv.fim is None or iv.fim >= ini)],
+                  dd, f"{dd} dia(s) ativo(s) em {ini:%m/%Y} no CNPJ {cn}") for p, cn, ints, dd in por_chave]
+    return [Linha(id="L1", cnpj_tomador=c.tomadores[0].cnpj, item="Mensalidade pró-rata", base_calculo="vidas-dia",
+                  quantidade=Decimal(vd), valor_unitario=None, valor=v, fundamentos=fund)]
 
 
-def _maximo_rateio(c, comp, V, memo):
+def _maximo_rateio(c, comp, V, pessoas, m: Memoria):
     ini, fim = mes(comp)
     pr = dec(c.p("preco"))
     dias = []
     d = ini
     while d <= fim:
         at = _ativos_no_dia(V, d)
-        cont = defaultdict(int)
+        cont: dict[str, list] = defaultdict(list)
         if c.p("contagem") == "pessoas":
-            for cn, _ in _por_pessoa(at, c.p("desempate_transferencia")).values():
-                cont[cn] += 1
+            for p, (cn, iv) in _por_pessoa(at, c.p("desempate_transferencia")).items():
+                cont[cn].append((p, iv))
         else:
-            for (_, cn) in at:
-                cont[cn] += 1
+            for (p, cn), iv in at.items():
+                cont[cn].append((p, iv))
         dias.append((d, dict(cont)))
         d += timedelta(days=1)
-    dmax, cont = max(dias, key=lambda x: sum(x[1].values()))   # primeiro dia com o máximo
-    tot = sum(cont.values())
+    tam = lambda x: sum(len(v) for v in x[1].values())
+    dmax, cont = max(dias, key=tam)   # primeiro dia com o máximo
+    tot = tam((dmax, cont))
+    ids = {cn: f"L{i + 1}" for i, cn in enumerate(c.cnpjs)}
+    pc = m.pr("contagem", "desempate_transferencia", "saida")
     if c.p("rateio") == "maximo_por_empresa":
         linhas = []
         for cn in c.cnpjs:
-            q = max(x[1].get(cn, 0) for x in dias)
-            linhas.append(Linha(cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas", quantidade=Decimal(q),
-                                valor_unitario=pr, valor=r2(q * pr)))
-        memo.append(f"cl. 6.2: máximo do grupo = {tot} em {dmax}; rateio 'máximo de cada empresa' "
-                    f"soma {sum(l.quantidade for l in linhas)} vidas (pode passar do máximo do grupo)")
+            dia_cn, q = max(((x[0], len(x[1].get(cn, []))) for x in dias), key=lambda t: t[1])
+            sel = sorted(next(x[1] for x in dias if x[0] == dia_cn).get(cn, []))
+            linhas.append(Linha(id=ids[cn], cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas",
+                                quantidade=Decimal(q), valor_unitario=pr, valor=r2(q * pr),
+                                fundamentos=[_fund(pessoas, p, [(cn, iv)], 1, f"ativa em {dia_cn} (máximo do CNPJ)")
+                                             for p, iv in sel]))
+        m.add(f"cl. 6.2: máximo do grupo = {tot} em {dmax}; rateio 'máximo de cada empresa' "
+              f"soma {sum(l.quantidade for l in linhas)} vidas (pode passar do máximo do grupo)",
+              m.cl("6.2", "rateio"), pc + m.pr("rateio", "preco"), tuple(ids.values()), tot)
         return linhas
     grupo = r2(tot * pr)
-    partes = ratear(grupo, {cn: cont.get(cn, 0) for cn in c.cnpjs})
-    memo.append(f"cl. 6.2: máximo de vidas no mês = {tot} em {dmax.isoformat()} ({c.p('contagem')}); grupo = {brl(grupo)}")
-    memo.append("cl. 6.3: rateio pelas vidas de cada empresa naquele dia: "
-                + ", ".join(f"{cn} {cont.get(cn, 0)} → {brl(partes[cn])}" for cn in c.cnpjs))
-    return [Linha(cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas", quantidade=Decimal(cont.get(cn, 0)),
-                  valor_unitario=pr, valor=partes[cn]) for cn in c.cnpjs]
+    partes = ratear(grupo, {cn: len(cont.get(cn, [])) for cn in c.cnpjs})
+    m.add(f"cl. 6.2: máximo de vidas no mês = {tot} em {dmax.isoformat()} ({c.p('contagem')}); grupo = {brl(grupo)}",
+          m.cl("6.2", "contagem"), pc + m.pr("preco"), tuple(ids.values()), tot, grupo)
+    m.add("cl. 6.3: rateio pelas vidas de cada empresa naquele dia: "
+          + ", ".join(f"{cn} {len(cont.get(cn, []))} → {brl(partes[cn])}" for cn in c.cnpjs),
+          m.cl("6.3", "rateio"), m.pr("rateio"), tuple(ids.values()))
+    return [Linha(id=ids[cn], cnpj_tomador=cn, item="Mensalidade", base_calculo="vidas",
+                  quantidade=Decimal(len(cont.get(cn, []))), valor_unitario=pr, valor=partes[cn],
+                  fundamentos=[_fund(pessoas, p, [(cn, iv)], 1, f"ativa em {dmax.isoformat()} (dia do máximo do grupo)")
+                               for p, iv in sorted(cont.get(cn, []))])
+            for cn in c.cnpjs]
+
+
+_REGRAS = {"foto_dia": _foto_dia, "prepago_titulares": _prepago, "presenca_mes_faixa": _presenca_faixa,
+           "pro_rata": _pro_rata, "maximo_mes_rateio": _maximo_rateio}
 
 
 def calcular(contrato: ContratoVersao, competencia: str, conhecimento_ate: datetime, base: BaseVidas,
@@ -251,29 +351,31 @@ def calcular(contrato: ContratoVersao, competencia: str, conhecimento_ate: datet
     V = base.vigencias(conhecimento_ate, c.cnpjs, saida_inclusiva=(c.p("saida") == "inclusiva"))
     anul = sorted(l for l in base.lotes_anulados(conhecimento_ate)
                   if any(e.cnpj in c.cnpjs for e in base.eventos_do_lote(l)[:1]))
-    memo = [f"Contrato {c.contrato_id} v{c.versao}, competência {competencia}, "
-            f"conhecimento até {conhecimento_ate:%Y-%m-%d %H:%M}"]
+    m = Memoria(c)
+    m.add(f"Contrato {c.contrato_id} v{c.versao}, competência {competencia}, "
+          f"conhecimento até {conhecimento_ate:%Y-%m-%d %H:%M}")
     if anul:
-        memo.append("Lotes anulados conhecidos nesse instante (fora do cálculo): " + ", ".join(anul))
-    t = c.tipo_regra
-    if t == "foto_dia":
-        linhas = _foto_dia(c, competencia, V, memo)
-    elif t == "prepago_titulares":
-        linhas = _prepago(c, competencia, V, base.pessoas, memo)
-    elif t == "presenca_mes_faixa":
-        linhas = _presenca_faixa(c, competencia, V, memo)
-    elif t == "pro_rata":
-        linhas = _pro_rata(c, competencia, V, memo)
-    elif t == "maximo_mes_rateio":
-        linhas = _maximo_rateio(c, competencia, V, memo)
-    else:                                   # pragma: no cover (Literal já barra)
-        raise ValueError(t)
+        m.add("Lotes anulados conhecidos nesse instante (fora do cálculo): " + ", ".join(anul))
+    if c.tipo_regra not in _REGRAS:                    # pragma: no cover (Literal já barra)
+        raise ValueError(c.tipo_regra)
+    linhas = _REGRAS[c.tipo_regra](c, competencia, V, base.pessoas, m)
     hip = c.hipoteses()
     if hip:
-        memo.append("Hipóteses pendentes usadas: " + ", ".join(f"{k}={v}" for k, v in hip.items()))
+        m.add("Hipóteses pendentes usadas: " + ", ".join(f"{k}={v}" for k, v in hip.items()),
+              parametros=m.pr(*hip))
+    params = parametros_usados(c)
+    # cada linha herda as cláusulas e os parâmetros dos passos que a explicam
+    por_ref = {v.ref: v for v in params.values()}
+    for l in linhas:
+        ps = [p for p in m.passos if l.id in p.linhas]
+        l.clausulas = list(dict.fromkeys(x for p in ps for x in p.clausulas))
+        l.parametros = list(dict.fromkeys(x for p in ps for x in p.parametros))
+        l.hipoteses = [por_ref[x].nome for x in l.parametros if por_ref[x].status == "hipotese"]
     return Calculo(contrato_id=c.contrato_id, versao=c.versao, cliente=c.cliente, competencia=competencia,
-                   conhecimento_ate=conhecimento_ate, linhas=linhas, memoria=memo, hipoteses_usadas=hip,
-                   lotes_anulados=anul, hash_conhecimento=base.hash_conhecimento(conhecimento_ate, c.cnpjs))
+                   conhecimento_ate=conhecimento_ate, linhas=linhas, memoria=[p.texto for p in m.passos],
+                   hipoteses_usadas=hip, lotes_anulados=anul,
+                   hash_conhecimento=base.hash_conhecimento(conhecimento_ate, c.cnpjs),
+                   passos=m.passos, parametros=params)
 
 
 def diferenca(antes: Calculo, depois: Calculo) -> dict[str, Any]:
