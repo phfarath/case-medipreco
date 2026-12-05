@@ -198,7 +198,7 @@ Navegação: componente:NF-01313/nota/D_retro -> linha:bc416c2b88161816564d0b254
   "total": 5055,
   "amostra": [
    {
-    "pessoa": "opaca:ab54594cf410cd264566f185",
+    "pessoa": "opaca:f110fdf61e571fc81e4167ca",
     "tipo_pessoa": "titular",
     "peso": "1",
     "motivo": "31 dia(s) ativo(s) em 10/2026",

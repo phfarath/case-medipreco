@@ -1,6 +1,12 @@
 """D2: gera saidas/d2_conciliacao.txt e saidas/d2_fechamento_ajustes.txt e confere contra os scripts de investigação
 (scripts/06_conciliacao_v2.py -> saidas/conciliacao_v2.json; scripts/07_bravo_compensacao.py -> saidas/bravo_compensacao.txt).
 Sai com código 1 se algum valor divergir."""
+import os
+
+# Relatório de demonstração: segredos fixos do ambiente de teste, para que as referências opacas do arquivo
+# gerado sejam as mesmas a cada execução. Em dev os segredos são sorteados por processo.
+os.environ.setdefault("MEDIPRECO_AMBIENTE", "teste")
+
 import json
 import re
 import sys
