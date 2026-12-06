@@ -35,7 +35,7 @@ confirmar() {   # confirmar "o que vai ser criado" "custo"
 
 conta() { aws sts get-caller-identity --query Account --output text; }
 
-estado_ler()   { [ -f "$ESTADO" ] && grep -E "^$1=" "$ESTADO" | tail -1 | cut -d= -f2- || true; }
+estado_ler()   { if [ -f "$ESTADO" ]; then grep -E "^$1=" "$ESTADO" | tail -1 | cut -d= -f2- || true; fi; }
 estado_gravar() {
   touch "$ESTADO"; chmod 600 "$ESTADO"
   grep -vE "^$1=" "$ESTADO" > "$ESTADO.tmp" || true
