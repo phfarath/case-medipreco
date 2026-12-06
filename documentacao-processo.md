@@ -1207,3 +1207,55 @@ Só pesquisa e proposta: nenhum recurso provisionado, nenhuma conta ou credencia
 ## Onde a IA ajudou e onde o código decidiu
 
 A IA leu a documentação e as páginas de preço (por agentes de leitura, cada página com data), fez as contas dos cenários a partir dos preços lidos, mapeou o código atual do agente e escreveu a proposta e este registro. Onde a página oficial não mostrou o dado (preço do Haiku no Bedrock, acesso do plano gratuito), a proposta diz "não confirmado".
+
+---
+
+# Etapa D6, implementação (06/12/2026): AgentCore na AWS, pronto para o deploy
+
+## Prompt 12 do PH (06/12/2026 14:16 BRT, na íntegra)
+
+> Pode seguir com o D6, abri minha Amazon e descobri que ainda tenho 100 dólares lá, então a ideia de usar a infra da AWS tá de pé, pode implementar ela, volte aqui depois que finalizado pra eu checar
+
+## O que foi feito
+
+Tudo na branch `feat/d6-agentcore`; `main` não mudou. **Nenhum recurso foi criado na AWS** e nenhuma credencial foi gerada: o prompt 11 pede custo e mudanças antes de provisionar, então a infra fica pronta para o PH rodar depois de conferir o custo.
+
+1. **Código do modo `aws_agentcore`** (6 commits, descritos em cada mensagem): o turno sem estado saiu para `api/turno.py`; contêiner do Runtime (`agentcore/`) com cliente MCP mínimo; quatro rotas de ferramentas de leitura para o Gateway, com chave e bilhete HMAC; executor com disjuntor e volta para o local; cliente opcional do Bedrock; 23 testes da cadeia sem AWS.
+2. **Portão da demo** (`api/portao.py`): senha opcional, Basic nas páginas e cookie HMAC nas chamadas da API; `/api/saude` para a verificação de saúde da hospedagem.
+3. **Infra como código** (`infra/cloudformation/`): `base.yaml` (ECR do turno e orçamento), `agentcore.yaml` (Runtime, Gateway IAM, alvo OpenAPI, chave no Identity, motor de Policy e política Cedar, papéis) e `api.yaml` (serviço de contêiner do Lightsail, ECR da API, usuário IAM só com `InvokeAgentRuntime`).
+4. **Scripts** (`infra/scripts/00` a `07` e `99-teardown`): cada um que cria algo mostra o que cria e quanto custa e só segue com `sim`; o `00` só lê; o teardown apaga tudo.
+5. **Imagem da API** (`app/api.Dockerfile`): portal estático + FastAPI + SQLite, AMD64.
+6. **`agentcore/integracao.py`**: verificação depois do deploy (contrato pela URL pública, Gateway recusa sem IAM, Policy barra quem não é o Runtime).
+7. **CI**: job `contrato-agentcore` constrói as duas imagens e roda o contrato com um Gateway falso; job `infra-lint` roda `cfn-lint` e `shellcheck`. Sem credencial da AWS.
+8. Runbook em [`infra/README.md`](infra/README.md).
+
+## Fatos, hipóteses e decisões
+
+**FATOS (verificados aqui)**
+- 914 testes passam: os 884 de antes, sem alteração, mais 30 do D6 (23 da cadeia, 3 do portão, 4 que conferem a infra contra o código: OpenAPI inline igual ao gerado, ações Cedar iguais às ferramentas do executor, variáveis e segredos que o código lê).
+- Teste de contrato com processos reais: turno remoto em 161 a 184 ms, ferramentas passando pelo Gateway falso, resposta da Aurora igual ao modo local. Rodado também com as duas imagens Docker construídas de verdade.
+- Achado 1 (corrigido): no modo `aws_agentcore` a API travava esperando a própria rota de ferramentas (o turno remoto chama de volta a mesma FastAPI). A escrita da mensagem passou a rodar em thread.
+- Achado 2 (corrigido): a imagem da API, sem `MEDIPRECO_DADOS`, tentava gravar em `/srv/app/dados` e caía por permissão. A imagem agora usa `/tmp/medipreco` por padrão.
+- Pico de memória da API medido: 302 MB. Por isso o Lightsail micro (1 GB) e não o nano (512 MB).
+- Os três modelos passam no `cfn-lint` com os esquemas de `sa-east-1`; os scripts passam no `shellcheck`; os scripts 01 e 03 foram rodados com um `aws` simulado e geraram os comandos esperados.
+
+**HIPÓTESES / NÃO CONFIRMADO (o passo 0 confere parte delas)**
+- Serviço de contêiner do Lightsail em São Paulo e com o mesmo preço da tabela global.
+- Se os créditos da conta do PH cobrem Lightsail e AgentCore.
+- Claude no Bedrock em São Paulo e o id do perfil de inferência.
+- `GatewayUrl` já termina em `/mcp`; serviço `bedrock-agentcore` na assinatura SigV4 de entrada do Gateway.
+- Prefixo do segredo que o Identity cria para a chave de API.
+- Referência dinâmica do Secrets Manager dentro do `AWS::Lightsail::Container`.
+- Custo de US$ 11 a 13 por mês: conta nossa sobre preços de tabela e volume de demonstração.
+
+**DECISÕES**
+- D6-7: a demo publicada roda em `dev` atrás do portão, porque `producao` não tem login nem os adaptadores simulados de faturamento. Sem a senha ninguém vê dado pseudonimizado (LGPD).
+- D6-8: hospedagem no serviço de contêiner do Lightsail (micro), com o SQLite como está, em vez de ECS ou App Runner. Custo: o contêiner não assume papel IAM, então a API usa um usuário IAM com uma única permissão (`InvokeAgentRuntime` neste Runtime); a chave sai no teardown.
+- D6-9: Policy Cedar com o principal exato (papel do Runtime), as 4 ações listadas uma a uma e o Gateway exato; começa em LOG_ONLY e o passo 7 liga ENFORCE depois da verificação.
+- D6-10: pilha da API em duas fases (serviço vazio no passo 3, publicação no 5), porque o Gateway precisa da URL pública da API e a API precisa do ARN do Runtime.
+- D6-11: segredos gerados direto para o Secrets Manager, nunca em disco; o estado local (`infra/.estado`) guarda só ids e URLs. Limitação registrada: o Lightsail guarda as variáveis da publicação em texto puro.
+- D6-12: workflow de deploy com OIDC no GitHub fica como próximo passo opcional; o deploy é manual pelos scripts, com confirmação de custo em cada um.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA escreveu o código, os modelos, os scripts, os testes e este registro, e leu os esquemas oficiais do CloudFormation (pelo `cfn-lint`) para cada propriedade. Os dois achados saíram de rodar a cadeia de verdade, não de leitura. O que só a conta da AWS responde está acima como não confirmado; nada foi criado na conta.
