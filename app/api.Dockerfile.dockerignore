@@ -1,0 +1,15 @@
+**
+!input/
+!app/requirements.txt
+!app/requirements-agentcore.txt
+!app/billing/
+!app/api/
+!app/contratos/
+!app/dados/anulacoes.yaml
+!app/portal/
+app/portal/node_modules
+app/portal/.next
+app/portal/out
+app/portal/e2e
+**/__pycache__
+**/*.pyc
