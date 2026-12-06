@@ -1,0 +1,450 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Medipreco D6 (AgentCore): Runtime do turno, Gateway com as 4 ferramentas de leitura (alvo OpenAPI),
+  chave da API no AgentCore Identity, motor de Policy com Cedar e papeis IAM minimos. Regiao sa-east-1.
+
+Parameters:
+  ImagemRuntime:
+    Type: String
+    Description: URI da imagem do conteiner do turno no ECR (com tag), ARM64.
+    AllowedPattern: "^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/medipreco-turno:[A-Za-z0-9._-]+$"
+  ApiPublicUrl:
+    Type: String
+    Description: URL publica HTTPS da FastAPI (Lightsail), sem barra no fim. O Gateway chama /api/ferramentas/* nela.
+    AllowedPattern: "^https://[^/\\s]+$"
+  PolicyMode:
+    Type: String
+    Default: LOG_ONLY
+    AllowedValues: [LOG_ONLY, ENFORCE]
+    Description: LOG_ONLY registra as decisoes sem bloquear; ENFORCE nega o que a politica nao permite.
+  ModeloBedrock:
+    Type: String
+    Default: ""
+    Description: >-
+      Opcional. Id do modelo ou perfil de inferencia no Bedrock para a redacao no Runtime. Vazio = sem LLM
+      (templates verificados, como no modo local).
+  NomeSegredo:
+    Type: String
+    Default: medipreco/segredos
+    Description: Segredo do Secrets Manager criado pelo script 01 (JSON com chave_ferramentas e os demais).
+
+Conditions:
+  ComLLM: !Not [!Equals [!Ref ModeloBedrock, ""]]
+
+Resources:
+  # ------------------------------------------------------------------------------------------- papel do Runtime
+  PapelRuntime:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: medipreco-agentcore-runtime        # nome fixo: a politica Cedar identifica o Runtime por ele
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}
+              ArnLike: {"aws:SourceArn": !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*"}
+      Policies:
+        - PolicyName: turno
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ImagemDoTurno
+                Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub "arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/medipreco-turno"
+              - Sid: TokenDoEcr
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: Logs
+                Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*"
+              - Sid: LogsListar
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: "*"
+              - Sid: Rastreamento
+                Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords, xray:GetSamplingRules, xray:GetSamplingTargets]
+                Resource: "*"
+              - Sid: Metricas
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals: {"cloudwatch:namespace": bedrock-agentcore}
+              - Sid: IdentidadeDoAgente
+                Effect: Allow
+                Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetWorkloadAccessTokenForJWT,
+                         bedrock-agentcore:GetWorkloadAccessTokenForUserId]
+                Resource:
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/medipreco_turno-*"
+              - Sid: SoEsteGateway
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeGateway
+                Resource: !GetAtt Gateway.GatewayArn
+        - !If
+          - ComLLM
+          - PolicyName: llm
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Sid: RedacaoNoBedrock
+                  Effect: Allow
+                  Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                  Resource:
+                    - "arn:aws:bedrock:*::foundation-model/*"
+                    - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
+          - !Ref "AWS::NoValue"
+
+  Runtime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: medipreco_turno
+      Description: Turno de conversa do agente operacional da Medipreco (so leitura, sem estado).
+      RoleArn: !GetAtt PapelRuntime.Arn
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ImagemRuntime
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      ProtocolConfiguration: HTTP
+      LifecycleConfiguration:
+        IdleRuntimeSessionTimeout: 60          # sessao de um turno: encerra 1 minuto depois de ociosa
+        MaxLifetime: 900
+      EnvironmentVariables:
+        MEDIPRECO_GATEWAY_URL: !GetAtt Gateway.GatewayUrl
+        MEDIPRECO_GATEWAY_ALVO: medipreco
+        MEDIPRECO_AMBIENTE: producao
+        MEDIPRECO_LLM_PROVEDOR: !If [ComLLM, bedrock, nenhum]
+        MEDIPRECO_BEDROCK_MODELO: !Ref ModeloBedrock
+      Tags:
+        projeto: medipreco-d6
+
+  # ------------------------------------------------------------------------------------- chave da API (Identity)
+  ChaveApi:
+    Type: AWS::BedrockAgentCore::ApiKeyCredentialProvider
+    Properties:
+      Name: medipreco-chave-ferramentas
+      ApiKey: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:chave_ferramentas}}"
+
+  # ------------------------------------------------------------------------------------------------ Policy (Cedar)
+  MotorPolitica:
+    Type: AWS::BedrockAgentCore::PolicyEngine
+    Properties:
+      Name: medipreco_politica
+      Description: Nega por padrao. So o papel do Runtime chama as 4 ferramentas de leitura deste Gateway.
+
+  # ------------------------------------------------------------------------------------------------------ Gateway
+  PapelGateway:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: medipreco-agentcore-gateway
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}
+              ArnLike: {"aws:SourceArn": !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*"}
+      Policies:
+        - PolicyName: gateway
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: CredencialDeSaida
+                Effect: Allow
+                Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetResourceApiKey]
+                Resource:
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/*"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:token-vault/default"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:token-vault/default/apikeycredentialprovider/*"
+              - Sid: SegredoDaChave              # segredo gerenciado que o Identity cria para a chave (HIPOTESE do prefixo)
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:bedrock-agentcore-identity*"
+              - Sid: Politica
+                Effect: Allow
+                Action: [bedrock-agentcore:AuthorizeAction, bedrock-agentcore:PartiallyAuthorizeActions,
+                         bedrock-agentcore:GetPolicyEngine]
+                Resource:
+                  - !GetAtt MotorPolitica.PolicyEngineArn
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*"
+
+  Gateway:
+    Type: AWS::BedrockAgentCore::Gateway
+    Properties:
+      Name: medipreco-gateway
+      Description: Ferramentas de leitura do agente da Medipreco (MCP).
+      AuthorizerType: AWS_IAM                  # so quem assina com IAM entra; a Policy decide qual papel pode o que
+      ProtocolType: MCP
+      ProtocolConfiguration:
+        Mcp:
+          SupportedVersions: ["2025-06-18", "2025-03-26"]
+      RoleArn: !GetAtt PapelGateway.Arn
+      PolicyEngineConfiguration:
+        Arn: !GetAtt MotorPolitica.PolicyEngineArn
+        Mode: !Ref PolicyMode
+
+  AlvoFerramentas:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Properties:
+      GatewayIdentifier: !GetAtt Gateway.GatewayIdentifier
+      Name: medipreco                          # vira o prefixo das ferramentas: medipreco___previa
+      Description: FastAPI /api/ferramentas (chave no cabecalho, bilhete do turno no corpo).
+      CredentialProviderConfigurations:
+        - CredentialProviderType: API_KEY
+          CredentialProvider:
+            ApiKeyCredentialProvider:
+              ProviderArn: !GetAtt ChaveApi.CredentialProviderArn
+              CredentialLocation: HEADER
+              CredentialParameterName: X-Medipreco-Chave-Ferramentas
+      TargetConfiguration:
+        Mcp:
+          OpenApiSchema:
+            # Gerado de api/ferramentas_http.openapi_ferramentas("${ApiPublicUrl}"); um teste confere que e igual.
+            InlinePayload: !Sub |
+              {
+                "openapi": "3.0.3",
+                "info": {
+                  "title": "Medipreço: ferramentas de leitura do agente",
+                  "version": "1.0.0"
+                },
+                "servers": [
+                  {
+                    "url": "${ApiPublicUrl}"
+                  }
+                ],
+                "paths": {
+                  "/api/ferramentas/previa": {
+                    "post": {
+                      "operationId": "previa",
+                      "summary": "Prévia da competência aberta: total e vidas confirmados.",
+                      "requestBody": {
+                        "required": true,
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bilhete": {
+                                  "type": "string",
+                                  "description": "Bilhete do turno, repassado sem mudança."
+                                }
+                              },
+                              "required": [
+                                "bilhete"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "responses": {
+                        "200": {
+                          "description": "Dados agregados, fatos e relações.",
+                          "content": {
+                            "application/json": {
+                              "schema": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        },
+                        "401": {
+                          "description": "Chave ou bilhete inválido."
+                        },
+                        "404": {
+                          "description": "Não encontrado."
+                        }
+                      }
+                    }
+                  },
+                  "/api/ferramentas/pendencias": {
+                    "post": {
+                      "operationId": "pendencias",
+                      "summary": "Pendências que bloqueiam o fechamento.",
+                      "requestBody": {
+                        "required": true,
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bilhete": {
+                                  "type": "string",
+                                  "description": "Bilhete do turno, repassado sem mudança."
+                                }
+                              },
+                              "required": [
+                                "bilhete"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "responses": {
+                        "200": {
+                          "description": "Dados agregados, fatos e relações.",
+                          "content": {
+                            "application/json": {
+                              "schema": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        },
+                        "401": {
+                          "description": "Chave ou bilhete inválido."
+                        },
+                        "404": {
+                          "description": "Não encontrado."
+                        }
+                      }
+                    }
+                  },
+                  "/api/ferramentas/status_lote": {
+                    "post": {
+                      "operationId": "status_lote",
+                      "summary": "Situação de um lote recebido e o impacto dele na prévia.",
+                      "requestBody": {
+                        "required": true,
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bilhete": {
+                                  "type": "string",
+                                  "description": "Bilhete do turno, repassado sem mudança."
+                                },
+                                "lote_id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_.\\-]{1,80}$"
+                                }
+                              },
+                              "required": [
+                                "bilhete",
+                                "lote_id"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "responses": {
+                        "200": {
+                          "description": "Dados agregados, fatos e relações.",
+                          "content": {
+                            "application/json": {
+                              "schema": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        },
+                        "401": {
+                          "description": "Chave ou bilhete inválido."
+                        },
+                        "404": {
+                          "description": "Não encontrado."
+                        }
+                      }
+                    }
+                  },
+                  "/api/ferramentas/explicar_contagem": {
+                    "post": {
+                      "operationId": "explicar_contagem",
+                      "summary": "Por que a nota cobrou N vidas, comparando com a contagem que o RH informou.",
+                      "requestBody": {
+                        "required": true,
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "bilhete": {
+                                  "type": "string",
+                                  "description": "Bilhete do turno, repassado sem mudança."
+                                },
+                                "competencia": {
+                                  "type": "string",
+                                  "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+                                  "description": "Competência AAAA-MM. Sem ela, a última nota."
+                                },
+                                "contagem_cliente": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 10000000
+                                }
+                              },
+                              "required": [
+                                "bilhete"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "responses": {
+                        "200": {
+                          "description": "Dados agregados, fatos e relações.",
+                          "content": {
+                            "application/json": {
+                              "schema": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        },
+                        "401": {
+                          "description": "Chave ou bilhete inválido."
+                        },
+                        "404": {
+                          "description": "Não encontrado."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+
+  PoliticaFerramentas:
+    Type: AWS::BedrockAgentCore::Policy
+    DependsOn: AlvoFerramentas
+    Properties:
+      PolicyEngineId: !GetAtt MotorPolitica.PolicyEngineId
+      Name: runtime_le_ferramentas
+      Description: O papel do Runtime pode chamar as 4 ferramentas de leitura. Qualquer outro chamador e negado.
+      Definition:
+        Cedar:
+          Statement: !Sub |
+            permit(
+              principal == AgentCore::IamEntity::"arn:aws:sts::${AWS::AccountId}:assumed-role/${PapelRuntime}",
+              action in [
+                AgentCore::Action::"medipreco___previa",
+                AgentCore::Action::"medipreco___pendencias",
+                AgentCore::Action::"medipreco___status_lote",
+                AgentCore::Action::"medipreco___explicar_contagem"
+              ],
+              resource == AgentCore::Gateway::"${Gateway.GatewayArn}"
+            );
+
+Outputs:
+  RuntimeArn:
+    Value: !GetAtt Runtime.AgentRuntimeArn
+  GatewayUrl:
+    Value: !GetAtt Gateway.GatewayUrl
+  GatewayArn:
+    Value: !GetAtt Gateway.GatewayArn
+  PapelRuntimeArn:
+    Value: !GetAtt PapelRuntime.Arn
