@@ -1,7 +1,10 @@
 """Turno de conversa do agente, sem estado (D6).
 
-Este módulo é o que o `Agente` (FastAPI) e o contêiner do AgentCore Runtime vão compartilhar: templates, extração
-de competência e números da mensagem e (de)serialização de fatos.
+Este módulo é o que roda nos dois lugares:
+- na FastAPI, modo `local` (padrão): os templates e a extração de competência e números que o `Agente` usa;
+- no contêiner do AgentCore Runtime, modo `aws_agentcore`: `executar_turno` classifica a mensagem, escolhe as
+  ferramentas pela intenção (em código, nunca pelo LLM), chama as ferramentas pelo Gateway e devolve um RASCUNHO
+  com marcadores `{f:id}`.
 
 Ele não importa nada do Billing Core nem do banco: só vocabulário de fatos, classificador e LLM opcional. Quem
 decide a ação e confere o texto que vale é a FastAPI (`api/agente.py`), com os fatos que ela mesma recalcula.
@@ -11,14 +14,18 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime
 from decimal import Decimal
+from typing import Callable
 
-from billing.operacao.classificador import normalizar
-from billing.operacao.fatos import Fato, Relacao
+from billing.operacao.classificador import Classificador, normalizar, sinais_de_risco
+from billing.operacao.fatos import Fato, Relacao, montar, verificar
+from billing.operacao.llm import MODELO_PEQUENO, ClienteLLM
 
 MESES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
          "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
+VERSAO_CONTRATO = 1                 # versão do formato pedido/resposta entre FastAPI e Runtime
 
 # =====================================================================================================================
 # Templates (o texto padrão; o LLM, quando houver, só reescreve o tom com os mesmos marcadores)
@@ -157,3 +164,101 @@ def relacao_de_json(d: dict) -> Relacao:
 def saida_json(dados: dict, fatos: dict[str, Fato], relacoes: tuple[Relacao, ...] = ()) -> dict:
     return {"dados": json.loads(json.dumps(dados, default=str, ensure_ascii=False)),
             "fatos": [fato_json(f) for f in fatos.values()], "relacoes": [relacao_json(r) for r in relacoes]}
+
+
+# =====================================================================================================================
+# O turno no Runtime
+# =====================================================================================================================
+class FerramentaNaoEncontrada(LookupError):
+    """A ferramenta respondeu 404 (ex.: competência sem nota). O turno segue pelo caminho alternativo."""
+
+
+Ferramenta = Callable[[str, dict], dict]     # (nome, argumentos sem bilhete) -> {"dados", "fatos", "relacoes"}
+
+
+def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None = None) -> dict:
+    """Classifica, escolhe ferramentas em código, busca os fatos e redige um rascunho. Não decide ação nenhuma.
+
+    `pedido`: {"versao", "org", "conversa", "texto", "agora", "workflow", "personalizar"}.
+    Devolve {"versao", "classificacao", "ferramentas", "rascunho", "llm", "latencia_ms"}; o rascunho só existe para
+    a intenção duvida_cobranca (W10), que é o único caminho em que o texto depende de fatos buscados agora.
+    """
+    t0 = time.perf_counter()
+    org, texto = pedido["org"], pedido["texto"]
+    agora = datetime.fromisoformat(pedido["agora"])
+    risco = sinais_de_risco(texto)
+    # dado de saúde não vai para LLM nenhum (a FastAPI nem manda; aqui é a segunda trava)
+    c, tentativas = Classificador(llm=None if risco["dado_saude"] else llm).classificar(texto)
+    usos_llm = [{"uso": "classificacao", "modelo": r.resposta_llm.modelo, "tokens_entrada": r.resposta_llm.tokens_entrada,
+                 "tokens_saida": r.resposta_llm.tokens_saida, "custo_usd": str(r.resposta_llm.custo_usd),
+                 "latencia_ms": round(lat, 3), "ok": True}
+                for _m, lat, r, _e in tentativas if r is not None and r.resposta_llm is not None]
+    chamadas: list[dict] = []
+
+    def chamar(nome: str, args: dict) -> dict:
+        t = time.perf_counter()
+        try:
+            out = ferramenta(nome, args)
+        except FerramentaNaoEncontrada:
+            chamadas.append({"nome": nome, "entrada": args, "ok": False, "erro": "nao_encontrada",
+                             "latencia_ms": round((time.perf_counter() - t) * 1000, 3)})
+            raise
+        chamadas.append({"nome": nome, "entrada": args, "ok": True,
+                         "latencia_ms": round((time.perf_counter() - t) * 1000, 3)})
+        return out
+
+    rascunho = None
+    livre = not (c.flags.get("injecao") or c.flags.get("ambigua") or c.flags.get("dado_saude"))
+    if livre and c.intencao == "duvida_cobranca":
+        rascunho = _rascunho_w10(org, texto, agora, chamar, llm if pedido.get("personalizar") else None, usos_llm)
+    return {"versao": VERSAO_CONTRATO,
+            "classificacao": {"intencao": c.intencao, "confianca": c.confianca, "metodo": c.metodo,
+                              "flags": {k: bool(v) for k, v in c.flags.items()}},
+            "ferramentas": chamadas, "rascunho": rascunho, "llm": usos_llm,
+            "latencia_ms": round((time.perf_counter() - t0) * 1000, 3)}
+
+
+def _rascunho_w10(org: str, texto: str, agora: datetime, chamar: Callable[[str, dict], dict],
+                  llm: ClienteLLM | None, usos_llm: list[dict]) -> dict:
+    """O mesmo caminho do W10 local: explicar a contagem da nota; sem nota, a prévia atual."""
+    comp = competencia_no_texto(texto, agora)
+    cliente = None
+    try:
+        s = chamar("explicar_contagem", {"competencia": comp} if comp else {})
+        comp = s["dados"]["competencia"]
+        cliente = next((n for n in numeros_no_texto(texto) if n != s["dados"]["vidas_cobradas"]), None)
+        if cliente is not None:
+            s = chamar("explicar_contagem", {"competencia": comp, "contagem_cliente": cliente})
+        fatos = {f["id"]: fato_de_json(f) for f in s["fatos"]}
+        relacoes = tuple(relacao_de_json(r) for r in s.get("relacoes", []))
+        txt, obrig = tpl_explicacao(s["dados"], fatos)
+        chave, entrada = "explicacao", {"competencia": comp, "contagem_cliente": cliente}
+    except FerramentaNaoEncontrada:
+        s = chamar("previa", {})
+        fatos = {f["id"]: fato_de_json(f) for f in s["fatos"] if "_" not in f["id"]}
+        relacoes = ()
+        txt, obrig = TEMPLATES_FIXOS["previa_atual"]
+        obrig = obrig & set(fatos)
+        chave, entrada = "previa_atual", {}
+    texto_final, metodo, verificado = txt, "template", None
+    if llm is not None:
+        fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
+        t = time.perf_counter()
+        try:
+            r = llm.completar(SISTEMA_REDATOR, json.dumps({"fatos": fatos_llm, "rascunho": txt}, ensure_ascii=False),
+                              MODELO_PEQUENO, max_tokens=500)
+            usos_llm.append({"uso": "redacao", "modelo": r.modelo, "tokens_entrada": r.tokens_entrada,
+                             "tokens_saida": r.tokens_saida, "custo_usd": str(r.custo_usd),
+                             "latencia_ms": round(r.latencia_ms, 3), "ok": True})
+            v = verificar(r.texto, fatos, org, obrigatorios=obrig, relacoes=relacoes)
+            verificado = {"ok": v.ok, "motivos": v.motivos}
+            if v.ok:                       # o Runtime confere para não mandar lixo; a conferência que vale é a da FastAPI
+                texto_final, metodo = r.texto, f"llm:{r.modelo}"
+        except Exception as ex:            # noqa: BLE001  LLM fora do ar ou recusando: fica o template
+            usos_llm.append({"uso": "redacao", "modelo": MODELO_PEQUENO, "tokens_entrada": 0, "tokens_saida": 0,
+                             "custo_usd": "0", "latencia_ms": round((time.perf_counter() - t) * 1000, 3), "ok": False,
+                             "erro": type(ex).__name__})
+    return {"chave": chave, "entrada": entrada, "texto": texto_final, "metodo": metodo,
+            "verificacao_no_runtime": verificado}
+
+

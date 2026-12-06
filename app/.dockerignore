@@ -1,0 +1,8 @@
+**/__pycache__
+**/*.pyc
+portal
+dados
+tests
+bench
+.pytest_cache
+*.sqlite

@@ -1,0 +1,7 @@
+# Contêiner do AgentCore Runtime (D6). Só o necessário para o turno: sem banco, sem Billing Core.
+fastapi==0.165.2
+starlette==1.7.0
+uvicorn==0.54.0
+httpx==0.29.0
+pydantic==2.13.5
+boto3==1.44.19
