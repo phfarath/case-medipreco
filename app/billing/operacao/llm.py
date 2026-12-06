@@ -11,6 +11,11 @@ Opus 5.5: 4 / 20). O custo de cada chamada é calculado com os tokens que a API 
 
 Como ligar um LLM real (revisão do D4, ponto 5): `pip install -r requirements-llm.txt` e ANTHROPIC_API_KEY no
 ambiente. Sem a chave, nada muda para o usuário: classificação por regras, texto por template.
+
+D6: o mesmo modelo também pode vir do Amazon Bedrock (`MEDIPRECO_LLM_PROVEDOR=bedrock` e o id do modelo no
+Bedrock em `MEDIPRECO_BEDROCK_MODELO`, que não tem padrão: o id e a disponibilidade na região são conferidos na
+conta antes do deploy). Os tokens vêm da resposta do Bedrock; o custo registrado é uma ESTIMATA pelo preço da API
+da Anthropic (o preço do Bedrock na região não foi confirmado) e a linha leva `provedor="bedrock"`.
 """
 from __future__ import annotations
 
@@ -41,6 +46,7 @@ class RespostaLLM:
     tokens_saida: int
     latencia_ms: float
     real: bool                      # False = cliente roteirizado de teste
+    provedor: str = "anthropic"     # anthropic | bedrock (D6) | roteirizado
 
     @property
     def custo_usd(self) -> Decimal:
@@ -72,6 +78,31 @@ class ClienteAnthropic:
                            (time.perf_counter() - t0) * 1000, real=True)
 
 
+class ClienteBedrock:
+    """Converse API do Amazon Bedrock (D6). Mesma interface; o modelo lógico (ex.: claude-haiku-5-5) vira o id
+    configurado em MEDIPRECO_BEDROCK_MODELO. Sem ferramentas: o LLM não chama nada."""
+
+    def __init__(self, modelo_bedrock: str, regiao: str | None = None, cliente=None):
+        self.modelo_bedrock = modelo_bedrock
+        if cliente is None:
+            import boto3                                         # só importa no provedor bedrock
+            cliente = boto3.client("bedrock-runtime", region_name=regiao or os.environ.get("AWS_REGION"))
+        self._c = cliente
+
+    def completar(self, sistema: str, usuario: str, modelo: str = MODELO_PEQUENO, max_tokens: int = 400) -> RespostaLLM:
+        t0 = time.perf_counter()
+        extra = {"additionalModelRequestFields": {"thinking": {"type": "disabled"}}} if modelo.startswith(
+            "claude-haiku") else {}
+        r = self._c.converse(modelId=self.modelo_bedrock, system=[{"text": sistema}],
+                             messages=[{"role": "user", "content": [{"text": usuario}]}],
+                             inferenceConfig={"maxTokens": max_tokens}, **extra)
+        texto = "" if r.get("stopReason") in ("max_tokens", "content_filtered", "guardrail_intervened") else "".join(
+            b.get("text", "") for b in r["output"]["message"]["content"])
+        u = r.get("usage", {})
+        return RespostaLLM(texto, modelo, int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0)),
+                           (time.perf_counter() - t0) * 1000, real=True, provedor="bedrock")
+
+
 class ClienteRoteirizado:
     """Para testes: cada chamada consome a próxima resposta (texto ou função do pedido)."""
 
@@ -84,10 +115,20 @@ class ClienteRoteirizado:
         self.pedidos.append((sistema, usuario))
         r = self.respostas.pop(0)
         texto = r(sistema, usuario) if callable(r) else r
-        return RespostaLLM(texto, modelo, self.tokens[0], self.tokens[1], 0.0, real=False)
+        return RespostaLLM(texto, modelo, self.tokens[0], self.tokens[1], 0.0, real=False, provedor="roteirizado")
 
 
 def cliente_do_ambiente() -> ClienteLLM | None:
+    """`MEDIPRECO_LLM_PROVEDOR`: anthropic (padrão, precisa de ANTHROPIC_API_KEY) ou bedrock (D6). Sem o que o
+    provedor pede, devolve None e tudo segue por regras e templates."""
+    if os.environ.get("MEDIPRECO_LLM_PROVEDOR", "anthropic") == "bedrock":
+        modelo = os.environ.get("MEDIPRECO_BEDROCK_MODELO")
+        if not modelo:
+            return None
+        try:
+            return ClienteBedrock(modelo)
+        except ImportError:
+            return None
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return None
     try:
