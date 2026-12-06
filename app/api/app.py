@@ -42,6 +42,7 @@ from .agente import Agente
 from .executor_agente import executor_do_ambiente
 from .ferramentas_http import Bilhetes
 from .ferramentas_http import registrar as registrar_ferramentas
+from .portao import registrar as registrar_portao
 from .auth import TokenInvalido, Usuario, conferir, emitir
 from .ingestao import PlanilhaInvalida
 from .servicos import Estado
@@ -191,6 +192,13 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
 
     # ---------------- D6: ferramentas de leitura para o AgentCore Gateway (só com MEDIPRECO_CHAVE_FERRAMENTAS) ----
     app.state.ferramentas_gateway = registrar_ferramentas(app, est, ag, bilhetes)
+
+    # ---------------- D6: portão da demo publicada (só com MEDIPRECO_PORTAO_SENHA) e verificação de saúde ----------
+    app.state.portao = registrar_portao(app)
+
+    @app.get("/api/saude", include_in_schema=False)
+    def saude():
+        return {"ok": True}
 
     # ---------------- identidade ----------------
     def usuario(authorization: str = Header(default="")) -> tuple[Usuario, str]:

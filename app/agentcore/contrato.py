@@ -8,9 +8,11 @@ Sobe-se antes, cada um no seu processo:
             MEDIPRECO_GATEWAY_URL=http://127.0.0.1:9000/mcp MEDIPRECO_GATEWAY_AUTH=nenhuma
 
 Depois: `python -m agentcore.contrato http://127.0.0.1:8000`. Sai com código 1 se algo do contrato falhar.
+Contra a demo publicada (com o portão ligado), exporte MEDIPRECO_PORTAO_SENHA antes: vai no X-Medipreco-Portao.
 """
 from __future__ import annotations
 
+import os
 import sys
 import uuid
 
@@ -20,7 +22,8 @@ PERGUNTA = "Por que a fatura de outubro veio com 737 vidas se aqui na nossa base
 
 
 def main(base: str) -> int:
-    c = httpx.Client(base_url=base, timeout=30)
+    senha = os.environ.get("MEDIPRECO_PORTAO_SENHA")
+    c = httpx.Client(base_url=base, timeout=30, headers={"X-Medipreco-Portao": senha} if senha else None)
 
     def entrar(u: str) -> dict:
         r = c.post("/api/sessao", json={"usuario": u})
