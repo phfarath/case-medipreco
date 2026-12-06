@@ -32,6 +32,8 @@ from billing.operacao.registro import RegistroOperacional
 
 from .auth import Usuario
 from .servicos import Estado, prazo
+from .turno import SISTEMA_REDATOR, TEMPLATES_FIXOS, tpl_explicacao, tpl_lote_suspeito  # noqa: F401  reexportados
+from .turno import competencia_no_texto as _competencia_no_texto
 
 AGENTE = "agente"
 SLA_RESPOSTA = timedelta(hours=24)
@@ -230,95 +232,6 @@ class Ferramentas:
         rows = self.e.loja.todos("SELECT tipo, para, COUNT(*) n FROM pendencia WHERE org_id=? AND status='aberta' "
                                  "GROUP BY tipo, para ORDER BY tipo", org)
         return Saida({"org_id": org, "por_tipo": [dict(r) for r in rows]}, {})
-
-
-# =====================================================================================================================
-# Templates (o texto padrão; o LLM, quando houver, só reescreve o tom com os mesmos marcadores)
-# =====================================================================================================================
-def tpl_lote_suspeito(d: dict, fatos: dict) -> tuple[str, set[str]]:
-    sin = set(d["sinais"])
-    porque = []
-    if "retroatividade" in sin and "retro" in fatos:
-        porque.append("{f:retro} dos movimentos têm data de mais de dois meses atrás")
-    if "composicao" in sin:
-        porque.append("quase todos são entradas de pessoas que nunca apareceram na base de vocês")
-    if "tamanho" in sin:
-        porque.append("o arquivo é bem maior do que os que vocês costumam mandar")
-    impacto = ("Se ele estiver certo, {f:comp} passa de {f:vidas_antes} para {f:vidas_depois} e de "
-               "{f:total_antes} para {f:total_depois}")
-    if "faixa" in fatos:
-        impacto += ", atravessando a {f:faixa} da tabela de preço"
-    txt = (f"Olá! Recebemos o arquivo {{f:lote}} com {{f:eventos}} e ele ficou em análise antes de entrar na prévia: "
-           f"{'; '.join(porque) or 'ele foge do padrão dos envios anteriores'}.\n\n{impacto}.\n\n"
-           "Enquanto não confirmarmos, ele não entra no valor confirmado. O arquivo está correto, ou foi enviado por "
-           "engano? A prévia fecha em {f:janela}.")
-    return txt, {"lote", "vidas_antes", "vidas_depois", "total_antes", "total_depois"}
-
-
-def tpl_explicacao(d: dict, fatos: dict) -> tuple[str, set[str]]:
-    partes = ["A nota {f:nota} de {f:comp} cobrou {f:cobradas}, contadas em {f:contagem_em}, que é a foto do dia "
-              "de apuração do contrato ({f:clausula})."]
-    if "cliente" in fatos:
-        if d.get("diferenca_explicada"):
-            partes.append("A sua contagem de {f:cliente} é posterior a essa foto, e a diferença de {f:dif_vidas} são "
-                          "saídas que chegaram para nós depois da contagem:")
-        else:
-            partes.append("A sua contagem de {f:cliente} não bate só com as saídas comunicadas depois da foto; "
-                          "vou pedir para a operação olhar com você. O que conseguimos explicar:")
-    else:
-        partes.append("Depois da foto chegaram saídas que mudam a contagem:")
-    itens = []
-    if d["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-        itens.append("- {f:antes} saíram antes de {f:corte}, mas foram comunicadas depois da contagem. Com o que se "
-                     "sabe hoje, a contagem correta seria {f:regra_hoje} ({f:valor_hoje} em vez de {f:valor_cobrado}).")
-    if d["comunicadas_depois_da_contagem"]["saidas_no_dia_do_corte"]:
-        itens.append("- {f:no_dia} saíram no próprio dia {f:corte}. O contrato não diz se quem sai no dia conta; "
-                     "hoje contamos como ativas, e essa convenção ainda está em aberto com a Medipreço.")
-    if d["comunicadas_depois_da_contagem"]["saidas_depois_do_corte"]:
-        itens.append("- {f:depois} saíram depois de {f:corte} e foram cobradas corretamente pelo contrato.")
-    txt = "\n".join([" ".join(partes), *itens])
-    if d["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-        txt += ("\n\nA diferença de {f:dif_valor} é um ajuste possível, que a operação avalia. Se quiser, abra uma "
-                "contestação por aqui e eu encaminho com essa memória de cálculo.")
-    return txt, {"cobradas", "contagem_em", "regra_hoje", "valor_cobrado"}
-
-
-TEMPLATES_FIXOS = {
-    "envio_errado_recebido": ("Obrigado por avisar. Preparei o pedido para desconsiderar o arquivo {f:lote}; ele "
-                              "precisa ser aprovado por duas pessoas da Medipreço. Até lá ele continua fora do valor "
-                              "confirmado, que hoje é {f:total_antes}.", {"lote"}),
-    "lote_confirmado_recebido": ("Obrigado pela confirmação. A operação da Medipreço vai revisar e liberar o arquivo "
-                                 "{f:lote}; quando isso acontecer, o valor confirmado passa a considerar esses "
-                                 "movimentos.", {"lote"}),
-    "lote_anulado": ("Depois da aprovação de duas pessoas da Medipreço, o arquivo {f:lote} foi desconsiderado. O "
-                     "valor confirmado de {f:comp} continua {f:total_antes}, e a projeção que considerava o arquivo "
-                     "deixou de existir.", {"lote", "total_antes"}),
-    "previa_atual": ("Hoje o valor confirmado de {f:comp} é {f:total}, com {f:vidas}. O fechamento abre em {f:janela}. "
-                     "Se a dúvida for sobre outra coisa, uma pessoa da operação pode ajudar por aqui.",
-                     {"comp", "total"}),
-    "proposta_rejeitada": ("A Medipreço revisou o pedido sobre o arquivo {f:lote} e uma pessoa da operação vai falar "
-                           "com você para combinar o próximo passo.", {"lote"}),
-    "lembrete_lote": ("Passando para lembrar: o arquivo {f:lote} continua em análise e fora do valor confirmado. "
-                      "Ele está correto, ou foi enviado por engano? A prévia fecha em {f:janela}.", {"lote", "janela"}),
-    "handoff": ("Recebi sua mensagem e encaminhei para uma pessoa da operação da Medipreço, que responde por aqui.",
-                set()),
-    "handoff_saude": ("Recebi sua mensagem e encaminhei para uma pessoa da operação da Medipreço. Por cuidado com "
-                      "dados de saúde, não guardei o trecho que parecia falar disso; se precisar, ela pede de novo.",
-                      set()),
-    "contestacao_recebida": ("Recebi sua discordância e encaminhei para a operação da Medipreço, com a memória de "
-                             "cálculo da competência. Ela responde por aqui.", set()),
-    "previa_pre_fechamento": ("Faltam poucos dias para fechar {f:comp}: o fechamento abre em {f:janela}. Hoje o valor "
-                              "confirmado é {f:total}, com {f:vidas}.", {"comp", "janela", "total"}),
-}
-
-SISTEMA_REDATOR = (
-    "Você reescreve, em português do Brasil e em tom cordial e direto, uma mensagem da Medipreço para o RH de uma "
-    "empresa cliente. Regras: use somente os marcadores {f:id} já presentes para qualquer número, data, valor, "
-    "mês, nota ou lote; não escreva algarismos nem nomes de meses fora deles; não prometa estorno, desconto, "
-    "anulação, correção ou aprovação; não cite pessoas nem outras empresas. A unidade já vem dentro do marcador: "
-    "não escreva vidas, reais, R$ ou % junto dele. Mantenha cada marcador descrito com o mesmo sentido do rascunho "
-    "(quem contou, se é cobrado, confirmado, projeção ou contagem pela regra de hoje; saída antes, no dia ou depois "
-    "do corte) e não ligue números por diferença além do que o rascunho já liga. Responda só com o texto reescrito.")
 
 
 # =====================================================================================================================
@@ -819,16 +732,3 @@ class Agente:
             for t in out:
                 t.pop("autor")
         return out
-
-
-def _competencia_no_texto(texto: str, agora: datetime) -> str | None:
-    from billing.operacao.classificador import normalizar
-    n = normalizar(texto)
-    m = re.search(r"\b(0?[1-9]|1[0-2])/(20\d\d)\b", n)
-    if m:
-        return f"{m.group(2)}-{int(m.group(1)):02d}"
-    for nome, mes in MESES.items():
-        if re.search(rf"\b{nome}\b", n):
-            a = agora.year if mes <= agora.month else agora.year - 1
-            return f"{a}-{mes:02d}"
-    return None
