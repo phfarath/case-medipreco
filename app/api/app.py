@@ -38,6 +38,8 @@ from billing.operacao.llm import cliente_do_ambiente
 
 from .agendador import Agendador
 from .agente import Agente
+from .ferramentas_http import Bilhetes
+from .ferramentas_http import registrar as registrar_ferramentas
 from .auth import TokenInvalido, Usuario, conferir, emitir
 from .ingestao import PlanilhaInvalida
 from .servicos import Estado
@@ -179,6 +181,9 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
     app.add_exception_handler(ConflitoIdempotencia, _handler(409))
     app.add_exception_handler(sqlite3.IntegrityError, _handler(409))
     app.add_exception_handler(VazamentoNaSaida, _handler(500))
+
+    # ---------------- D6: ferramentas de leitura para o AgentCore Gateway (só com MEDIPRECO_CHAVE_FERRAMENTAS) ----
+    app.state.ferramentas_gateway = registrar_ferramentas(app, est, ag, getattr(ag, "bilhetes", None) or Bilhetes())
 
     # ---------------- identidade ----------------
     def usuario(authorization: str = Header(default="")) -> tuple[Usuario, str]:
