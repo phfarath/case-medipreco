@@ -87,7 +87,12 @@ class Agendador:
     async def laco(self) -> None:
         log.info("agendador do agente ligado: a cada %ss", self.intervalo)
         while True:
-            self.uma_vez()
+            trava = getattr(self, "trava", None)        # D6: a mesma trava das escritas da API
+            if trava is None:
+                self.uma_vez()
+            else:
+                async with trava:
+                    self.uma_vez()
             await asyncio.sleep(self.intervalo)
 
     def status(self) -> dict:

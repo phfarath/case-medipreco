@@ -32,7 +32,8 @@ from billing.operacao.registro import RegistroOperacional
 
 from .auth import Usuario
 from .servicos import Estado, prazo
-from .turno import SISTEMA_REDATOR, TEMPLATES_FIXOS, tpl_explicacao, tpl_lote_suspeito  # noqa: F401  reexportados
+from .turno import (SISTEMA_REDATOR, VERSAO_CONTRATO, TEMPLATES_FIXOS, numeros_no_texto, tpl_explicacao,  # noqa: F401  reexportados
+                    tpl_lote_suspeito)
 from .turno import competencia_no_texto as _competencia_no_texto
 
 AGENTE = "agente"
@@ -238,8 +239,11 @@ class Ferramentas:
 # Agente: workflows, conversas e operações
 # =====================================================================================================================
 class Agente:
-    def __init__(self, e: Estado, llm: ClienteLLM | None = None, jev: ClassificadorJev | None = None):
+    def __init__(self, e: Estado, llm: ClienteLLM | None = None, jev: ClassificadorJev | None = None,
+                 executor: Any = None, bilhetes: Any = None):
         self.e = e
+        self.executor = executor            # D6: ExecutorAgentCore no modo aws_agentcore; None no modo local
+        self.bilhetes = bilhetes            # D6: emite o bilhete que autoriza o Runtime a ler esta org pelo Gateway
         self.r = RegistroOperacional(e.loja.con)
         self.f = Ferramentas(e)
         self.llm = llm
@@ -262,14 +266,26 @@ class Agente:
         return s
 
     def _redigir(self, org: str, txt_tpl: str, obrig: set[str], fatos: dict[str, Fato], conversa_id: str | None,
-                 workflow: str, personalizar: bool = False, relacoes: tuple[Relacao, ...] = ()) -> tuple[str, dict]:
-        """Template sempre; LLM só se pedido e disponível. Verificação nos dois (o template também é conferido)."""
+                 workflow: str, personalizar: bool = False, relacoes: tuple[Relacao, ...] = (),
+                 remoto: tuple[str, str] | None = None) -> tuple[str, dict]:
+        """Template sempre; LLM só se pedido e disponível. Verificação nos dois (o template também é conferido).
+
+        D6: `remoto` é o rascunho que veio do AgentCore Runtime (texto com marcadores, método). Ele passa pelo
+        mesmo verificador, contra os fatos calculados aqui; reprovado, fica o template local."""
         agora = self.e.agora()
         outras = {o.nome for oid, o in self.e.orgs.items() if oid != org}
         conferir = lambda t: verificar(t, fatos, org, obrigatorios=obrig, relacoes=relacoes,  # noqa: E731
                                        outras_orgs=outras)
         texto, metodo = txt_tpl, "template"
-        if personalizar and self.llm is not None:
+        if remoto is not None and remoto[1].startswith("llm:"):
+            t1 = time.perf_counter()
+            v = conferir(remoto[0])
+            self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
+                           conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados,
+                                                             "origem": "aws_agentcore"})
+            if v.ok:
+                texto, metodo = remoto[0], f"aws_agentcore:{remoto[1]}"
+        elif remoto is None and personalizar and self.llm is not None:
             fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
             pedido = json.dumps({"fatos": fatos_llm, "rascunho": txt_tpl}, ensure_ascii=False)
             t0 = time.perf_counter()
@@ -392,29 +408,70 @@ class Agente:
             raise ValueError("conversa encerrada: abra uma nova")
         org, agora = conv["org_id"], self.e.agora()
         risco = sinais_de_risco(texto)
-        # dado de saúde não vai para LLM nenhum e não fica guardado (LGPD art. 11; minimização)
-        clf = Classificador(jev=self.classificador.jev) if risco["dado_saude"] else self.classificador
-        c, tentativas = clf.classificar(texto)
-        for metodo, lat, res, erro in tentativas:
-            rl = res.resposta_llm if res else None
-            self.r.chamada(org, "classificacao", "intencao", metodo, lat, res is not None, agora, cid, conv["workflow"],
-                           rl.modelo if rl else None, resultado={"intencao": res.intencao, "confianca": res.confianca,
-                                                                 "flags": res.flags} if res else {},
-                           tokens_entrada=rl.tokens_entrada if rl else 0, tokens_saida=rl.tokens_saida if rl else 0,
-                           custo_usd=str(rl.custo_usd) if rl else "0", erro=erro)
+        # D6: no modo aws_agentcore o turno vai ao Runtime; dado de saúde nunca sai da FastAPI
+        remoto, turno = None, None
+        if self.executor is not None:
+            turno = "local (dado de saúde não sai da API)" if risco["dado_saude"] else None
+            if turno is None:
+                remoto = self._turno_remoto(org, cid, conv, texto)
+                turno = "aws_agentcore" if remoto is not None else "local (AgentCore indisponível)"
+        if remoto is not None:
+            c = remoto.classificacao
+        else:
+            # dado de saúde não vai para LLM nenhum e não fica guardado (LGPD art. 11; minimização)
+            clf = Classificador(jev=self.classificador.jev) if risco["dado_saude"] else self.classificador
+            c, tentativas = clf.classificar(texto)
+            for metodo, lat, res, erro in tentativas:
+                rl = res.resposta_llm if res else None
+                self.r.chamada(org, "classificacao", "intencao", metodo, lat, res is not None, agora, cid,
+                               conv["workflow"], rl.modelo if rl else None,
+                               resultado={"intencao": res.intencao, "confianca": res.confianca,
+                                          "flags": res.flags} if res else {},
+                               tokens_entrada=rl.tokens_entrada if rl else 0, tokens_saida=rl.tokens_saida if rl else 0,
+                               custo_usd=str(rl.custo_usd) if rl else "0", erro=erro)
         guardado = texto if not c.flags.get("dado_saude") else "[mensagem com possível dado de saúde: texto não guardado]"
         with self.e.loja.transacao():
-            mid = self.r.mensagem(cid, "cliente", u.usuario_id, guardado, agora, c.intencao, c.confianca, c.flags,
-                                  {"metodo": c.metodo}, redigida=bool(c.flags.get("dado_saude")))
+            self.r.mensagem(cid, "cliente", u.usuario_id, guardado, agora, c.intencao, c.confianca, c.flags,
+                            {"metodo": c.metodo, **({"turno": turno} if turno else {})},
+                            redigida=bool(c.flags.get("dado_saude")))
             if conv["cadeia"]:
                 self.r.trilha(org, conv["cadeia"], "cliente_respondeu", f"O RH respondeu ({c.intencao})", u.usuario_id,
                               agora, f"conversa:{cid}", {"intencao": c.intencao, "confianca": c.confianca,
                                                          "metodo": c.metodo, "flags": c.flags})
-        self._despachar(u, conv, c, texto)
+        self._despachar(u, conv, c, texto, remoto)
         return {"conversa": self.conversa(u, cid), "classificacao": {"intencao": c.intencao, "confianca": c.confianca,
                                                                      "metodo": c.metodo, "flags": c.flags}}
 
-    def _despachar(self, u: Usuario, conv: dict, c: Classificacao, texto: str) -> None:
+    def _turno_remoto(self, org: str, cid: str, conv: dict, texto: str):
+        """Pede o turno ao Runtime. Devolve None (e registra) se ele não responder: o turno segue local."""
+        from .executor_agente import AgentCoreIndisponivel
+        agora = self.e.agora()
+        pedido = {"versao": VERSAO_CONTRATO, "org": org, "conversa": cid, "texto": texto, "agora": agora.isoformat(),
+                  "workflow": conv["workflow"], "personalizar": True,
+                  "bilhete": self.bilhetes.emitir(org, cid, agora) if self.bilhetes else None}
+        try:
+            t = self.executor.turno(pedido, texto)
+        except AgentCoreIndisponivel as ex:
+            self.r.chamada(org, "classificacao", "turno", "aws_agentcore:runtime", 0, False, agora, cid,
+                           conv["workflow"], erro=str(ex)[:200])
+            return None
+        c = t.classificacao
+        self.r.chamada(org, "classificacao", "turno", "aws_agentcore:runtime", t.latencia_ms, True, agora, cid,
+                       conv["workflow"], resultado={"intencao": c.intencao, "confianca": c.confianca, "flags": c.flags,
+                                                    "metodo_remoto": c.metodo, "latencia_runtime_ms": t.latencia_runtime_ms})
+        for f in t.ferramentas:
+            self.r.chamada(org, "ferramenta", f["nome"], "aws_agentcore:gateway", float(f.get("latencia_ms", 0)),
+                           bool(f["ok"]), agora, cid, "aws_agentcore", entrada=f.get("entrada", {}),
+                           erro=None if f["ok"] else str(f.get("erro", "erro"))[:80])
+        for u in t.llm:
+            self.r.chamada(org, "classificacao" if u["uso"] == "classificacao" else "redacao", u["uso"],
+                           f"aws_agentcore:llm:{u.get('modelo', '?')}", float(u.get("latencia_ms", 0)),
+                           bool(u.get("ok", True)), agora, cid, "aws_agentcore", str(u.get("modelo", ""))[:80],
+                           tokens_entrada=int(u.get("tokens_entrada", 0)), tokens_saida=int(u.get("tokens_saida", 0)),
+                           custo_usd=str(u.get("custo_usd", "0")), erro=u.get("erro"))
+        return t
+
+    def _despachar(self, u: Usuario, conv: dict, c: Classificacao, texto: str, remoto: Any = None) -> None:
         org, cid, agora = conv["org_id"], conv["id"], self.e.agora()
         if c.flags.get("dado_saude"):
             return self._handoff(conv, "handoff_saude", "Mensagem com possível dado de saúde")
@@ -446,7 +503,7 @@ class Agente:
                 self._dizer(org, cid, "contestacao_recebida", {}, conv["workflow"] or "W8")
             return
         if c.intencao == "duvida_cobranca":
-            return self.w10_explicar(conv, texto)
+            return self.w10_explicar(conv, texto, remoto)
         return self._handoff(conv, "handoff", f"Mensagem fora do fluxo ({c.intencao})")
 
     def _handoff(self, conv: dict, tpl: str, titulo: str) -> None:
@@ -480,16 +537,25 @@ class Agente:
                           AGENTE, agora, f"proposta:{pid}", {"proposta": pid, "impacto": s.dados["impacto"]})
             self._dizer(org, cid, "envio_errado_recebido", s.fatos, "W2", {"proposta": pid})
 
-    def w10_explicar(self, conv: dict, texto: str) -> None:
-        """W10: pergunta sobre cobrança → ferramentas → resposta verificada (LLM só reescreve o tom)."""
+    def w10_explicar(self, conv: dict, texto: str, remoto: Any = None) -> None:
+        """W10: pergunta sobre cobrança → ferramentas → resposta verificada (LLM só reescreve o tom).
+
+        D6: com um turno remoto, as entradas que o Runtime escolheu são conferidas (competência bem formada,
+        contagem escrita pelo RH) e os fatos são RECALCULADOS aqui; o rascunho remoto só vale se passar no
+        verificador contra esses fatos locais. Senão, o caminho é o mesmo do modo local."""
+        from .executor_agente import entrada_w10_valida
         org, cid = conv["org_id"], conv["id"]
-        comp = _competencia_no_texto(texto, self.e.agora()) or self._ultima_competencia(org)
-        nums = [int(x.replace(".", "")) for x in re.findall(r"\b\d{1,3}(?:\.\d{3})+\b|\b\d{2,6}\b", texto)
-                if not re.fullmatch(r"20\d\d", x)]
+        nums = numeros_no_texto(texto)
+        r = (remoto.rascunho if remoto is not None else None) or None
+        if r is not None and not (r["chave"] == "explicacao" and entrada_w10_valida(r.get("entrada", {}), texto, nums)):
+            r = None                                    # previa_atual ou entrada suspeita: o texto sai do caminho local
+        comp = ((r or {}).get("entrada", {}).get("competencia") or _competencia_no_texto(texto, self.e.agora())
+                or self._ultima_competencia(org))
         try:
             prev = self.f.explicar_contagem(org, comp, None)
             cobradas = prev.dados["vidas_cobradas"]
-            cliente = next((n for n in nums if n != cobradas), None)
+            cliente = (r["entrada"].get("contagem_cliente") if r is not None
+                       else next((n for n in nums if n != cobradas), None))
             s = self._ferramenta(org, "explicar_contagem", lambda: self.f.explicar_contagem(org, comp, cliente),
                                  {"competencia": comp, "contagem_cliente": cliente}, cid, "W10")
         except NaoEncontrado:
@@ -499,7 +565,8 @@ class Agente:
                 self.r.status_conversa(cid, "aberta", self.e.agora())
             return
         txt, obrig = tpl_explicacao(s.dados, s.fatos)
-        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True, relacoes=s.relacoes)
+        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True, relacoes=s.relacoes,
+                                          remoto=(r["texto"], r["metodo"]) if r is not None else None)
         acoes = []
         if s.dados["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
             acoes.append({"tipo": "abrir_contestacao", "ref": s.dados["ref_nota"],
