@@ -187,5 +187,6 @@ jobs:
           cfn-lint -r sa-east-1 -- infra/cloudformation/*.yaml < /dev/null
       - name: shellcheck
         run: |
+          python -m pip install "shellcheck-py==0.11.0.1"
           shellcheck --version
           cd infra/scripts && shellcheck -x ./*.sh
