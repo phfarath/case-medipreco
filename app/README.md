@@ -5,7 +5,7 @@ Protótipo do plano do `refinamento-v2.md` (seção 10). Para rodar, veja o `REA
 ```bash
 cd app
 pip install -r requirements.txt
-python3 -m pytest -q        # 884 testes, cerca de 1 min
+python3 -m pytest -q        # 914 testes, cerca de 1 min
 python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
 python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
 python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
@@ -128,3 +128,16 @@ cd app/portal && npm ci && npm run build && cd ..
 MEDIPRECO_DADOS=$(mktemp -d) MEDIPRECO_AMBIENTE=dev uvicorn api.app:app --port 8000 &
 cd portal/e2e && npm ci && npx playwright install chromium && node roteiro.mjs   # capturas em portal/e2e/screenshots/
 ```
+
+## AgentCore (D6)
+
+| Arquivo | O que faz |
+|---|---|
+| `api/turno.py` | Turno sem estado (classificar, escolher ferramentas pela intenção, redigir com marcadores), importado pelo contêiner do Runtime sem levar o Billing Core |
+| `api/ferramentas_http.py` | `POST /api/ferramentas/*` (4 leituras) e o OpenAPI do alvo do Gateway; só existem com `MEDIPRECO_CHAVE_FERRAMENTAS`; exigem chave e bilhete HMAC do turno |
+| `api/executor_agente.py` | Modo `aws_agentcore`: manda o turno ao Runtime, confere a volta e cai para o local em falha (disjuntor) |
+| `api/portao.py` | Portão com senha da demo publicada (`MEDIPRECO_PORTAO_SENHA`) |
+| `agentcore/` | Contêiner do Runtime (`servidor.py`, `Dockerfile`), cliente MCP do Gateway, Gateway falso, teste de contrato e verificação pós-deploy (`integracao.py`) |
+| `api.Dockerfile` | Imagem da API publicada (portal + FastAPI + SQLite) |
+
+Deploy, custos e teardown: [`../infra/README.md`](../infra/README.md).
