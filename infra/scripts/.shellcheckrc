@@ -1,0 +1,2 @@
+# Consultas JMESPath do AWS CLI usam crases dentro de aspas simples de propósito.
+disable=SC2016
