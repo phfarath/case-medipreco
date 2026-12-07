@@ -1550,3 +1550,11 @@ A captura enviada mostra a referência de linha L2 da NF-01194, Plano Plus da Au
 Verificação local da NF-01194 em 1280 e 390 px: Mensalidade Plano Plus, Aurora Logística, 08/2026, quantidade 177 e R$ 2.124,00. Conferimos a abertura de passos e eventos, a alternância entre a linha e o caminho e o retorno à conciliação. O roteiro da Bravo também passou a verificar que o nome do cliente cabe em uma linha nos dois tamanhos.
 
 O build do portal e os 16 passos do roteiro no Chromium passaram, com 21 capturas e zero erros no console.
+
+## Prompt 18 do PH, na íntegra
+
+```text
+pode fazer o push para a branch e o deplyo no railway faz sozinho
+```
+
+O PH autorizou enviar a correção `a1e70d0` para a branch `feat/d6-agentcore`, que aciona o deploy automático do Railway.
