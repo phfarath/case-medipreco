@@ -1536,3 +1536,17 @@ Pode fazer o commit e o push das alterações, railway deploya sozinho isso
 ```
 
 O PH autorizou o push da revisão do portal para `feat/d6-agentcore`, branch acompanhada pelo deploy automático do Railway. Antes do envio, o GitHub apontava para `30586d9` e o checkout local tinha dez commits prontos, até `07a5175`. O commit deste registro acompanha a mesma entrega.
+
+## Prompt 17 do PH, na íntegra
+
+```text
+podemos arrumar a visualização dessa parte do sistema?&#x20;
+Contexto: estava explorando o fluxo Ana (operação) -> financeiro -> conciliacao -> cliquei no numero da nota -> expandi detalhes tecnicos -> cliquei em uma referencia por linha:xxx
+Arrume apenas essa view dessas referencias
+```
+
+A captura enviada mostra a referência de linha L2 da NF-01194, Plano Plus da Aurora. No Chromium, reproduzimos o caminho com a conta da Ana. Em desktop, as colunas aninhadas da árvore deixavam 52 px para o valor do campo cliente. A referência passou a apresentar o item, o cliente, a competência, a quantidade e o valor antes das seções expansíveis. Os objetos aninhados ocupam a largura disponível no modal. As referências continuam navegáveis e a trilha permite voltar à nota. A apresentação usa os dados das consultas existentes.
+
+Verificação local da NF-01194 em 1280 e 390 px: Mensalidade Plano Plus, Aurora Logística, 08/2026, quantidade 177 e R$ 2.124,00. Conferimos a abertura de passos e eventos, a alternância entre a linha e o caminho e o retorno à conciliação. O roteiro da Bravo também passou a verificar que o nome do cliente cabe em uma linha nos dois tamanhos.
+
+O build do portal e os 16 passos do roteiro no Chromium passaram, com 21 capturas e zero erros no console.

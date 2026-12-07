@@ -229,6 +229,24 @@ try {
     await memoria.getByText("R_corte", { exact: true }).waitFor();
     if (await op.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error("rolagem horizontal");
     await foto(op, "bravo-memoria");
+
+    // O modal continua estreito em desktop. Campos aninhados devem usar sua largura real.
+    await memoria.getByRole("button", { name: /^linha:/ }).first().click();
+    await botao(memoria, "Ver caminho até os eventos").click();
+    await memoria.getByText("Dados técnicos da linha", { exact: true }).click();
+    const cliente = memoria.locator("dd").getByText("Bravo Tecnologia", { exact: true });
+    await cliente.waitFor();
+    for (const width of [390, 1280]) {
+      await op.setViewportSize({ width, height: 844 });
+      assert.equal(await cliente.evaluate((el) => {
+        const texto = document.createRange();
+        texto.selectNodeContents(el);
+        return texto.getClientRects().length;
+      }), 1, "nome do cliente legível na referência de linha");
+      assert.ok(await memoria.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    }
+    await botao(memoria, "Ver a linha").click();
+    await memoria.getByText("Fundamentos da contagem", { exact: true }).waitFor();
   });
 
   await passo("15. o menu de perfil fecha com Escape e troca do RH para o financeiro da Bravo", async () => {

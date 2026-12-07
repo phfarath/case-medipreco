@@ -117,3 +117,19 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+/* Dentro do modal, cada coleção da linha precisa da largura inteira, mesmo em desktop. */
+.memoria-linha .linha-acoes { align-items: flex-start; }
+.memoria-linha .trilha { flex: 1 1 100%; min-width: 0; }
+.memoria-linha .link { max-width: 100%; word-break: normal; }
+.memoria-linha .linha-item { margin: 18px 0 2px; font-size: 1.15rem; }
+.memoria-linha .linha-contexto { margin: 0; color: var(--mudo); }
+.memoria-linha .linha-totais { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 8px; margin: 14px 0; }
+.memoria-linha .linha-totais > div { padding: 10px 12px; border-radius: 8px; background: var(--fundo); }
+.memoria-linha .linha-totais dt { color: var(--mudo); font-size: .82rem; }
+.memoria-linha .linha-totais dd { font-size: 1.05rem; font-weight: 650; }
+.memoria-linha .linha-secao { border-top: 1px solid var(--borda); padding: 9px 0; }
+.memoria-linha .linha-secao summary { cursor: pointer; color: var(--acento); }
+.memoria-linha dl.arvore .par { grid-template-columns: minmax(0, 28%) minmax(0, 1fr); padding: 4px 0; }
+.memoria-linha dl.arvore .par:has(> dd > :is(dl, ol, details)) { grid-template-columns: 1fr; gap: 2px; }
+.memoria-linha ol.arvore { padding-left: 1.35rem; }
