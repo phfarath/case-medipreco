@@ -5,11 +5,11 @@ main.entrada {
 .entrada-apresentacao {
   min-width: 0; position: relative; isolation: isolate; color: white; padding: clamp(38px, 6vw, 104px) 13% clamp(68px, 9vw, 145px) clamp(32px, 5.5vw, 96px);
   display: flex; flex-direction: column; justify-content: center;
-  background-color: #083b4d; background-image: url("/login-equipe.webp"); background-position: center; background-size: cover;
+  background-color: #083b4d; background-image: url("/login-equipe.webp"); background-position: left center; background-size: cover;
   clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);
 }
 .entrada-apresentacao::before {
-  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #023348ed 0%, #003548b8 48%, #01344970 100%); z-index: -2;
+  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #023348f5 0%, #003548d9 47%, #01344994 100%); z-index: -2;
 }
 .entrada-apresentacao::after {
   content: ""; position: absolute; inset: auto 0 0; height: min(15vw, 140px);
