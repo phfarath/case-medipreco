@@ -1,12 +1,12 @@
 # Roteiro da demonstração (cerca de 15 minutos)
 
-Uma história para os quatro públicos. Cada bloco diz quem entra, o que clicar, o que dizer e para quem aquilo responde. O mesmo caminho roda sozinho no CI (`app/portal/e2e/roteiro.mjs`, 13 passos); as capturas de cada execução ficam no artefato `evidencias-ci` do GitHub Actions e servem de plano B se a demo ao vivo falhar.
+Uma história para os quatro públicos. Cada bloco diz quem entra, o que clicar, o que dizer e para quem aquilo responde. O mesmo caminho roda sozinho no CI (`app/portal/e2e/roteiro.mjs`, 14 passos); as capturas de cada execução ficam no artefato `evidencias-ci` do GitHub Actions e servem de plano B se a demo ao vivo falhar.
 
 ## Preparação (5 minutos antes)
 
 ```bash
 cd app
-rm -rf dados/workspace                                   # base recém-carregada: a carga da Delta só pode ser anulada uma vez
+export MEDIPRECO_DADOS="$(mktemp -d)"                    # sessão local nova, preserva as anteriores
 (cd portal && npm run build)
 python -c "print('pessoa_id,tipo_pessoa,titular_id,cnpj,tipo_evento,plano,data_informada'); [print(f'PD-{i:04d},titular,,60.184.533/0001-10,entrada,Padrão,2025-03-10') for i in range(600)]" > /tmp/carga-delta-600.csv
 MEDIPRECO_AGENDADOR_SEGUNDOS=10 uvicorn api.app:app      # http://127.0.0.1:8000
@@ -49,6 +49,12 @@ Diga: "Quem pede não aprova. Tudo tem autor, motivo e rastro do arquivo ao valo
 
 Diga ao CS: "É isso que hoje você não consegue mostrar: de onde veio cada número."
 
+### Variação para mostrar a conciliação histórica
+
+Como RH Bravo, pergunte “Por que a NF-01187 incluiu 499 titulares?”. Confira setembro de 2026, 332 titulares no corte, preço de R$ 15,00, R$ 7.485,00 cobrados e R$ 4.980,00 no corte. O erro de execução é R$ 2.505,00 a mais. O saldo na emissão é R$ 2.490,00 e o saldo com os dados da extração é R$ 2.475,00. São comparações em momentos distintos. Como Ana, abra **Conciliação → NF-01187**, leia as quantidades e expanda os detalhes para auditar. Na conversa, abra a origem dos valores.
+
+Em uma nova conversa peça a prévia, consulte o andamento do último arquivo ou pergunte o que impede o fechamento. Num W2 aberto, consulte o status antes de confirmar o envio errado. No Studio, compare a origem da intenção com o motivo da redação. Na demo publicada, a resposta da Aurora pode usar texto verificado do modelo ou template.
+
 ## 5. Vender sabendo que dá para cobrar (2 min) · comercial
 
 12. **Ana**, empresa Delta, aba **Simulador comercial**: faixa por volume contra progressiva. Aponte o degrau: por volume, 5.001 vidas custam R$ 4.991 menos que 5.000.
@@ -59,7 +65,7 @@ Diga: "Os seis modelos do kit são configuração do mesmo motor. Este degrau é
 
 13. Aba **Fechamentos**: novembro ainda não abriu; outubro abre e pede quatro olhos.
 14. Aba **Fila de trabalho**: "Agendador ligado", com o número de execuções e a última. Ninguém clicou em nada: o relógio roda sozinho, e cada aviso tem chave única para não sair duas vezes.
-15. Aba **Agente: uso e custo**: a tabela "Onde há IA e onde é código" e as chamadas a LLM em zero.
+15. Aba **Agente: uso e custo**: confira o modelo, tokens, latência e custo estimado das chamadas registradas nesta execução. Sem tarifa confirmada no Bedrock, o custo aparece como indisponível.
 
 ## 7. Fechamento (1 min)
 

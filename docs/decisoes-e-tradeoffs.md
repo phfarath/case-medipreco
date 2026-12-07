@@ -113,3 +113,7 @@ Padrões que escolhemos porque o contrato não diz. Todos estão no YAML como `h
 | Delta | A faixa vale para todas as vidas ou só para as que excedem? | por volume (com o degrau: 5.001 vidas custam R$ 4.991 menos que 5.000) |
 | Faro | Divisor do pró-rata: dias do mês ou 30? Arredonda por vida ou no total? | dias do mês; no total |
 | Processo | Em qual nota entra um ajuste? Quem aprova cada etapa? Quem responde contestação? Qual a base que o RH da Aurora usa para contar? | em aberto |
+
+## 14. Revisão após a publicação
+
+A mesma função escolhe as consultas no Runtime e na reconferência da API. O Gateway conserva quatro operações. O ID da NF virou filtro opcional de explicar_contagem e o ID do lote passou a ser opcional em status_lote: em uma conversa W2 vale o lote em discussão, em uma consulta sem referência vale o último recebido pela organização. NFs diferentes da mesma competência pedem identificação. A conciliação existente fornece os valores históricos. As consultas correntes seguem o apurado e a projeção da base efetiva. A API confere argumentos e fatos de novo antes de redigir. O custo é repetir a leitura, com isolamento e rastro verificáveis.

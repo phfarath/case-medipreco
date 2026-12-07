@@ -1,5 +1,7 @@
 # D6 (proposta): executar o agente no Amazon Bedrock AgentCore
 
+Proposta anterior à publicação. A cota do Lightsail levou à hospedagem da API e do portal no Railway. A configuração publicada e os comandos atuais estão no [guia híbrido](../infra/README.md).
+
 **Situação em 06/12/2026: implementada na branch `feat/d6-agentcore`, pronta para o deploy, nada provisionado.** O modo `aws_agentcore`, a infra em CloudFormation e os scripts de deploy (com custo e confirmação em cada passo) estão em [`../infra/README.md`](../infra/README.md). O texto abaixo é a proposta de 05/12/2026, mantida como estava; onde a implementação mudou algo (serviço de contêiner do Lightsail micro, portão com senha na demo publicada, Policy começando em LOG_ONLY), o diário registra como decisões D6-7 a D6-12.
 
 **Situação original: proposta para decisão. Nenhum recurso foi provisionado, nenhuma conta ou credencial foi criada e nenhuma linha de código mudou.** Pesquisa feita em 05/12/2026 na documentação e nas páginas de preço oficiais da AWS e da Cloudflare (fontes no fim, com data). Cada afirmação diz se é **confirmada** (lida numa página oficial) ou **inferência** (conclusão nossa, a verificar).

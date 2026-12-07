@@ -5,7 +5,7 @@ Protótipo do plano do `refinamento-v2.md` (seção 10). Para rodar, veja o `REA
 ```bash
 cd app
 pip install -r requirements.txt
-python3 -m pytest -q        # 914 testes, cerca de 1 min
+python3 -m pytest -q        # suíte financeira, API e contrato do agente
 python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
 python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
 python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
@@ -121,7 +121,7 @@ Demonstração da Delta: `rh.delta` envia um arquivo de 600 entradas novas com d
 
 ### Teste no navegador
 
-`portal/e2e/roteiro.mjs` percorre os fluxos da Delta e da Aurora, o Studio, o simulador, o fechamento, o agendador e o celular (13 passos), conferindo texto na tela e tirando capturas. Roda no GitHub Actions a cada push (artefato `evidencias-ci`). Numa máquina com acesso:
+`portal/e2e/roteiro.mjs` percorre os fluxos da Delta e da Aurora, o Studio, o simulador, o fechamento, o agendador e o celular (14 passos), conferindo texto na tela e tirando capturas. Roda no GitHub Actions a cada push (artefato `evidencias-ci`). Numa máquina com acesso:
 
 ```bash
 cd app/portal && npm ci && npm run build && cd ..
@@ -130,6 +130,8 @@ cd portal/e2e && npm ci && npx playwright install chromium && node roteiro.mjs  
 ```
 
 ## AgentCore (D6)
+
+A publicação usa o portal e a API no Railway e o Runtime, Gateway, Identity e Bedrock na AWS. O passo a passo atual está no [guia híbrido](../infra/README.md).
 
 | Arquivo | O que faz |
 |---|---|
