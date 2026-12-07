@@ -1503,3 +1503,28 @@ O PH confirmou o funcionamento da revisão anterior no deploy. Nesta etapa, a en
 **Decisão.** Partir do clone da branch da entrega e usar o mesmo Python e Node do CI. Separar a sessão manual da sessão E2E: o roteiro de navegador altera o lote da Delta e verifica uma execução do agendador em até 15 segundos. Por isso ele recebe uma base nova e um intervalo de 5 segundos. Para reiniciar uma demo, o guia cria outra pasta de estado, preservando os dois SQLite da sessão anterior.
 
 **Verificação local.** Clone novo de `30586d9`, Python 3.12.14, Node 22.23.5 e npm 10.9.11. Instalação em venv, build do portal, saúde da API e página inicial passaram. Como RH Bravo, a consulta à NF-01187 pela API devolveu 499 titulares na nota, 332 no corte e R$ 2.505,00 de erro de execução. A suíte Python passou com 933 testes e um aviso de depreciação do TestClient. D1 e D2 regeneraram as saídas financeiras com a conferência OK e sem diferenças em `saidas/`. No Chromium, os 14 passos passaram com 17 capturas e zero erros de console.
+
+# Remodelação da interface por perfil (07/12/2026)
+
+## Prompt 15 do PH, na íntegra
+
+```text
+Ok, agora vou mandar a UI, veja as imagens para substituirmos no sistema, com algumas observações:
+
+1. mudança de conta, aquela tela de hub que tinhamos anteriormente pode virar um dropdown na hora de clicar no botao de perfil no canto superior direito (devemos fazer uma microanimacao de slide down)
+2. O dashboard da imagem esta com a conta de cliente, precisariamos de 3 versoes dele: RH, financeiro cliente e interno (operador e aprovador), mantendo as funcionalidades entre elas que temos atualmente (necessita mapeamento para maior precisao), além da tela de login (mas ela vai funcionar com um login apenas ainda, seu trabalho é apenas reformar o visual)
+
+Por agora é isso, pode usar subagentes para ajudar no remap da UI/UX
+```
+
+O prompt veio com quatro referências visuais, nesta ordem: RH Delta, financeiro Bravo, Studio interno e entrada no portal. O [roteiro de demonstração](docs/roteiro-demo.md) contém o mapa das visões, papéis e ações.
+
+**Decisões de interface.** A entrada usa a sessão de demonstração existente. O perfil inicial é o RH Delta, que inicia o roteiro da banca. O menu no canto superior direito lista as contas do cadastro da demo e solicita ao servidor um token para a conta escolhida. A troca descarta filtros, diálogos e dados da página anterior. A animação de abertura respeita a preferência de movimento reduzido. O portão HTTP Basic continua antes da aplicação na demo protegida.
+
+**Dados das referências.** O RH vê o histórico mensal efetivamente emitido, separado por tomador, item e unidade. O painel informa que os totais de arquivos representam os envios pelo portal. A consulta de prévia passou a devolver a unidade que já existia em cada linha do motor; a consulta de notas também informa unidade e tomador. Isso permite distinguir as vidas-dia da Faro das vidas constantes nas notas e manter as três cobranças rateadas da Cedro separadas. O Financeiro destaca a linha de maior diferença absoluta de execução, com seletor para consultar outras linhas e competências. A NF-01187 da Bravo pertence à competência 09/2026 e tem data de emissão de 27/08/2026 no kit. O Studio identifica os históricos como tal na fila e explicita quando uma métrica abrange toda a carteira do usuário. Percentuais de variação e séries diárias ilustrativos não têm fonte no kit.
+
+**Implementação visual.** A tela de entrada usa a marca branca da Medipreço e uma fotografia de escritório de banco de imagens. As ondas do rodapé foram renderizadas em WebP com react-wavify (MIT), fora do projeto. A geração de imagem solicitada para esta revisão não havia retornado ao fechar a composição. Os arquivos são servidos pelo próprio portal. Inter e os ícones Tabler acompanham a exportação estática com suas licenças. React, Next.js e as rotas de sessão, operação e aprovação continuam os mesmos. [Marca institucional](https://site.medipreco.com.br/) · [Fotografia 3769021, Pexels](https://www.pexels.com/photo/3769021/) · [Gerador das ondas](https://github.com/woofers/react-wavify)
+
+**Falhas encontradas durante a verificação.** Ao consultar várias empresas no navegador enquanto Ana e Bia operavam, uma janela de fechamento retornou HTTP 500 por reuso de statements SQLite, e uma leitura da memória coincidiu com a inclusão de um cálculo no índice. A correção desativa o cache de statements nas duas conexões compartilhadas, sincroniza a primeira montagem da conciliação histórica e lê uma cópia estável dos cálculos ao montar a memória. Os valores e as regras financeiras são os mesmos. A conferência em 390 px também revelou que o cabeçalho acessível da coluna de ações ultrapassava a área de rolagem da tabela. A tabela passou a conter esse cabeçalho na própria área de rolagem.
+
+**Evidências locais.** A suíte Python passou com 936 testes e um aviso de depreciação do TestClient do Starlette. D1 e D2 reproduziram as saídas financeiras versionadas. O build de produção do Next.js gerou as três rotas. No Chromium, os 16 passos produziram 21 capturas e zero erros no console. O teste enviou as 600 linhas da Delta, conferiu R$ 48.760,00 de apurado e R$ 49.284,00 de projeção, aprovou com Ana e Bia e conferiu a retirada da projeção. Passaram também a explicação da Aurora, o simulador de faixas, a contestação da NF-01187 até a consulta do registro e a carteira parcial do Caio no celular. Em outra sessão simultânea, as 15 contas do cadastro abriram seus painéis sem erros de rede ou JavaScript. RH Delta, financeiro Bravo e operação Ana couberam em 390, 768 e 1440 px.

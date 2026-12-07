@@ -68,7 +68,7 @@ Uma referência de outra organização dá `RefDesconhecida`, igual a uma que n�
 
 Usuários de demonstração (login só fora de produção): `rh.aurora`, `fin.aurora` e o mesmo para `bravo`, `cedro`, `delta`, `estrela`, `faro`; `op.ana` (operação, todas as empresas), `op.caio` (operação, só Aurora e Bravo), `aprov.bia` (aprovação).
 
-Jornada do RH: entrar como `rh.aurora`, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em Início. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
+No portal, **Entrar** abre o RH Delta. Use o menu de perfil para trocar de conta. Para percorrer a jornada da Aurora, selecione **RH Aurora Logística**, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em **Visão geral**. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
 
 | Rota | O que faz |
 |---|---|

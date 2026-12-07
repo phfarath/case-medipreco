@@ -1,6 +1,6 @@
 # Roteiro da demonstração (cerca de 15 minutos)
 
-Uma história para os quatro públicos. Cada bloco diz quem entra, o que clicar, o que dizer e para quem aquilo responde. O mesmo caminho roda sozinho no CI (`app/portal/e2e/roteiro.mjs`, 14 passos); as capturas de cada execução ficam no artefato `evidencias-ci` do GitHub Actions e servem de plano B se a demo ao vivo falhar.
+Uma história para os quatro públicos. Cada bloco diz quem entra, o que clicar, o que dizer e para quem aquilo responde. O mesmo caminho roda sozinho no CI (`app/portal/e2e/roteiro.mjs`, 16 passos); as capturas de cada execução ficam no artefato `evidencias-ci` do GitHub Actions e servem de plano B se a demo ao vivo falhar.
 
 ## Preparação (5 minutos antes)
 
@@ -13,7 +13,14 @@ python -c "print('pessoa_id,tipo_pessoa,titular_id,cnpj,tipo_evento,plano,data_i
 MEDIPRECO_AGENDADOR_SEGUNDOS=10 uvicorn api.app:app      # http://127.0.0.1:8000
 ```
 
-Abra três janelas anônimas (uma por pessoa), todas em http://127.0.0.1:8000: **RH Delta**, **Ana** (operação) e **Bia** (aprovação). A Aurora entra depois na janela do RH. Não é preciso chave de API.
+Abra o portal em http://127.0.0.1:8000 e clique em **Entrar**. A primeira sessão é a de **RH Delta Benefícios**. Para acompanhar a mesma operação com três pessoas, abra o portal em outras duas abas e, em cada uma, use o botão de perfil no canto superior direito para trocar para **Ana (operação)** ou **Bia (aprovação)**. Cada aba guarda a própria sessão. O roteiro local funciona sem chave de API.
+
+| Visão | Onde começar | Ações do perfil |
+|---|---|---|
+| RH do cliente | **Visão geral** mostra o apurado, a base de cobrança e arquivos que exigem atenção. | Enviar planilha em **Movimentações**, corrigir linhas rejeitadas, falar com o **Assistente** e contestar cobranças da empresa. |
+| Financeiro do cliente | **Visão geral** compara uma nota histórica com o valor no corte. | Consultar faturas e divergências, abrir a memória da nota, registrar e consultar contestações. |
+| Studio interno | **Visão operacional** mostra a carteira atendida. O filtro **Empresa** leva ao detalhe. | **Atendimento** reúne conversas e fila; **Aprovações** reúne operações e ajustes; **Financeiro** reúne conciliação, fechamentos e faturas. **Comercial** abre o simulador. |
+| Operação e aprovação | Ana e Bia usam o mesmo Studio com papéis diferentes. A carteira de Caio inclui apenas Aurora e Bravo. | Ana solicita aprovação da anulação do lote. Bia pode aprovar ou rejeitar, registrando o motivo. |
 
 ## 0. Abertura (1 min)
 
@@ -21,22 +28,22 @@ Abra três janelas anônimas (uma por pessoa), todas em http://127.0.0.1:8000: *
 
 ## 1. Arquivo errado, pego na chegada (3 min) · RH e financeiro
 
-1. **RH Delta**, tela Início: mostre a legenda apurado / projeção / fechado e o valor apurado até hoje.
+1. **RH Delta**, tela **Visão geral**: mostre o apurado até hoje. Abra **Detalhamento da prévia e memória por linha** para ver a legenda de apurado, projeção e fechado.
 2. Aba **Movimentações**: suba `/tmp/carga-delta-600.csv` (600 entradas com data de 2025). A tela diz que o arquivo **ficou em análise**.
-3. Volte ao **Início**: o apurado não mudou; a **projeção com arquivos em análise** aparece separada.
+3. Volte à **Visão geral**: o apurado não mudou; a **projeção com arquivos em análise** aparece separada.
 
 Diga: "O código viu sinais de erro (volume, data retroativa) e pôs em quarentena. Nada foi anulado sozinho; o valor confirmado não mexeu."
 
 ## 2. O agente fala primeiro (2 min) · RH e CS
 
-4. Aba **Conversas**: o agente já escreveu ao RH sobre o arquivo, com os números da prévia, sem ninguém perguntar.
+4. Aba **Assistente**: o agente já escreveu ao RH sobre o arquivo, com os números da prévia, sem ninguém perguntar.
 5. Responda: "Oi! Mandei o arquivo errado, era a base antiga de teste. Pode desconsiderar." O agente diz que a anulação vai ser decidida por duas pessoas.
 
 Diga: "O agente entendeu a intenção por regras, sem IA, e preparou a operação. Ele não executa nada."
 
 ## 3. Quatro olhos (2 min) · financeiro
 
-6. **Ana**, empresa Delta Benefícios, aba **Operações do agente**: a operação "anular lote" está preparada. Clique **Solicitar aprovação**.
+6. **Ana**, empresa Delta Benefícios, em **Aprovações → Operações do agente**: a operação "anular lote" está preparada. Clique **Solicitar aprovação**.
 7. **Bia**, mesma empresa e aba: **Aprovar**, escreva o motivo no modal ("RH confirmou na conversa que o arquivo era de teste") e **Aprovar e executar**. A prévia é recalculada e o rastro aparece.
 8. Volte ao **RH Delta** e recarregue: a projeção sumiu, ficou só o apurado; a conversa foi encerrada com a explicação.
 
@@ -44,29 +51,29 @@ Diga: "Quem pede não aprova. Tudo tem autor, motivo e rastro do arquivo ao valo
 
 ## 4. "Baixei 718, vocês cobraram 737" (3 min) · RH e CS
 
-9. Na janela do RH, saia e entre como **RH Aurora**. Aba **Conversas**, **Nova**: "aqui deu 718 e na nota de outubro veio 737, por quê?"
+9. Na janela do RH, troque de conta pelo perfil e entre como **RH Aurora**. Aba **Assistente**, **Nova**: "aqui deu 718 e na nota de outubro veio 737, por quê?"
 10. A resposta explica as 19 vidas: 14 saíram antes do dia 26 mas foram avisadas depois da contagem, 2 saíram no dia, 3 depois; e quanto isso dá em reais. O que é hipótese aparece como hipótese, e o agente sugere abrir contestação.
-11. **Ana**, empresa Aurora Logística, aba **Conversas**: clique **de onde vem cada número**. Cada número aponta para a nota NF-01306 ou para o cálculo; a mensagem mostra "intenção por regras (código, sem IA)" e "texto de template com números do código (sem IA)".
+11. **Ana**, empresa Aurora Logística, em **Atendimento → Conversas**: clique **de onde vem cada número**. Cada número aponta para a nota NF-01306 ou para o cálculo; a mensagem mostra "intenção por regras (código, sem IA)" e "texto de template com números do código (sem IA)".
 
 Diga ao CS: "É isso que hoje você não consegue mostrar: de onde veio cada número."
 
 ### Variação para mostrar a conciliação histórica
 
-Como RH Bravo, pergunte “Por que a NF-01187 incluiu 499 titulares?”. Confira setembro de 2026, 332 titulares no corte, preço de R$ 15,00, R$ 7.485,00 cobrados e R$ 4.980,00 no corte. O erro de execução é R$ 2.505,00 a mais. O saldo na emissão é R$ 2.490,00 e o saldo com os dados da extração é R$ 2.475,00. São comparações em momentos distintos. Como Ana, abra **Conciliação → NF-01187**, leia as quantidades e expanda os detalhes para auditar. Na conversa, abra a origem dos valores.
+Como RH Bravo, pergunte “Por que a NF-01187 incluiu 499 titulares?”. Confira setembro de 2026, 332 titulares no corte, preço de R$ 15,00, R$ 7.485,00 cobrados e R$ 4.980,00 no corte. O erro de execução é R$ 2.505,00 a mais. O saldo na emissão é R$ 2.490,00 e o saldo com os dados da extração é R$ 2.475,00. São comparações em momentos distintos. No perfil **Financeiro Bravo Tecnologia**, confira a mesma NF na visão geral e abra a memória de cálculo. Como Ana, escolha **Bravo Tecnologia** e abra **Financeiro → Conciliação → NF-01187**, leia as quantidades e expanda os detalhes para auditar. Na conversa, abra a origem dos valores.
 
 Em uma nova conversa peça a prévia, consulte o andamento do último arquivo ou pergunte o que impede o fechamento. Num W2 aberto, consulte o status antes de confirmar o envio errado. No Studio, compare a origem da intenção com o motivo da redação. Na demo publicada, a resposta da Aurora pode usar texto verificado do modelo ou template.
 
 ## 5. Vender sabendo que dá para cobrar (2 min) · comercial
 
-12. **Ana**, empresa Delta, aba **Simulador comercial**: faixa por volume contra progressiva. Aponte o degrau: por volume, 5.001 vidas custam R$ 4.991 menos que 5.000.
+12. **Ana**, empresa Delta, em **Comercial**: faixa por volume contra progressiva. Aponte o degrau: por volume, 5.001 vidas custam R$ 4.991 menos que 5.000.
 
 Diga: "Os seis modelos do kit são configuração do mesmo motor. Este degrau é uma pergunta para o jurídico antes do próximo contrato, não uma surpresa na nota."
 
 ## 6. Fechamento e o relógio do agente (1 min) · financeiro
 
-13. Aba **Fechamentos**: novembro ainda não abriu; outubro abre e pede quatro olhos.
-14. Aba **Fila de trabalho**: "Agendador ligado", com o número de execuções e a última. Ninguém clicou em nada: o relógio roda sozinho, e cada aviso tem chave única para não sair duas vezes.
-15. Aba **Agente: uso e custo**: confira o modelo, tokens, latência e custo estimado das chamadas registradas nesta execução. Sem tarifa confirmada no Bedrock, o custo aparece como indisponível.
+13. Em **Financeiro → Fechamentos**: novembro ainda não abriu; outubro abre e pede quatro olhos.
+14. Em **Atendimento → Fila de trabalho**: "Agendador ligado", com o número de execuções e a última. Ninguém clicou em nada: o relógio roda sozinho, e cada aviso tem chave única para não sair duas vezes.
+15. Em **Monitoramento do agente**: confira o modelo, tokens, latência e custo estimado das chamadas registradas nesta execução. Sem tarifa confirmada no Bedrock, o custo aparece como indisponível.
 
 ## 7. Fechamento (1 min)
 

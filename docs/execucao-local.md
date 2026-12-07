@@ -43,7 +43,7 @@ curl -fsS http://127.0.0.1:8000/api/saude
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/
 ```
 
-O primeiro comando deve devolver `{"ok":true}`. O segundo deve imprimir `200`. Abra o [portal local](http://127.0.0.1:8000/), entre como **RH Bravo**, abra **Conversas → Nova** e pergunte “Por que a NF-01187 cobrou 499 titulares?”. A resposta esperada identifica setembro de 2026, 499 titulares cobrados, 332 no corte e R$ 2.505,00 de erro de execução. Para conferir a origem, entre como **Ana**, escolha **Bravo Tecnologia** no Studio e abra **Conciliação → NF-01187**. As rotas também estão na [documentação local da API](http://127.0.0.1:8000/docs).
+O primeiro comando deve devolver `{"ok":true}`. O segundo deve imprimir `200`. Abra o [portal local](http://127.0.0.1:8000/), clique em **Entrar** e, pelo menu de perfil no canto superior direito, troque de RH Delta para **RH Bravo Tecnologia**. Abra **Assistente → Nova** e pergunte “Por que a NF-01187 cobrou 499 titulares?”. A resposta esperada identifica setembro de 2026, 499 titulares cobrados, 332 no corte e R$ 2.505,00 de erro de execução. Para conferir a origem, entre como **Ana**, escolha **Bravo Tecnologia** no Studio e abra **Financeiro → Conciliação → NF-01187**. As rotas também estão na [documentação local da API](http://127.0.0.1:8000/docs).
 
 Para encerrar, use `Ctrl+C` no terminal do servidor. Para retomar, aponte `MEDIPRECO_DADOS` para a pasta impressa e repita só o comando do Uvicorn. Ela contém `workspace.sqlite` e `fechamentos.sqlite`. Para começar outra sessão, gere uma nova pasta com `mktemp -d`. O [roteiro de demonstração](roteiro-demo.md) detalha o upload da Delta e as aprovações por Ana e Bia.
 
@@ -60,7 +60,7 @@ export MEDIPRECO_MODO_AGENTE=local
 git diff --exit-code HEAD -- saidas/
 ```
 
-Na revisão `30586d9`, a referência é **933 testes aprovados**. O D1 e o D2 regeneram as saídas financeiras versionadas. O D2 termina com “Conferência: OK” e, em um checkout limpo, o último comando termina com código zero e sem diferenças.
+Na revisão dos painéis por perfil, a referência é **936 testes aprovados**. O D1 e o D2 regeneram as saídas financeiras versionadas. O D2 termina com “Conferência: OK” e, em um checkout limpo, o último comando termina com código zero e sem diferenças.
 
 Para investigar apenas o agente, rode `(cd app && python -m pytest -q tests/test_agente.py tests/test_d6_agentcore.py tests/test_llm_bedrock.py)`. Esse recorte cobre conversas locais, a cadeia API → Runtime → Gateway simulado → ferramentas e a resposta simulada do Bedrock. Para reproduzir também o contrato com imagens Docker, siga o job `contrato-agentcore` do [workflow de CI](../.github/workflows/ci.yml).
 
@@ -90,7 +90,7 @@ npx playwright install chromium
 BASE=http://127.0.0.1:8010 node roteiro.mjs
 ```
 
-Em Linux, se o Playwright indicar bibliotecas de sistema ausentes, use `npx playwright install --with-deps chromium` conforme o CI. Ao final, confira `app/portal/e2e/screenshots/resultado.json` com `"ok": true`, 14 passos e nenhuma entrada em `erros_console`. A pasta também contém as capturas e `console.log`. O roteiro cobre a quarentena e a dupla aprovação da Delta, a explicação da Aurora, o simulador, o agendador e a memória da Bravo em tela de celular. Use `Ctrl+C` no terminal A quando terminar.
+Em Linux, se o Playwright indicar bibliotecas de sistema ausentes, use `npx playwright install --with-deps chromium` conforme o CI. Ao final, confira `app/portal/e2e/screenshots/resultado.json` com `"ok": true`, 16 passos e nenhuma entrada em `erros_console`. A execução gera 21 capturas e o arquivo `console.log`. O roteiro cobre a quarentena e a dupla aprovação da Delta, a explicação da Aurora, o simulador, o agendador, a memória da Bravo em tela de celular, a contestação pelo Financeiro e a carteira parcial da operação. Use `Ctrl+C` no terminal A quando terminar.
 
 ## Se o resultado for diferente
 

@@ -41,7 +41,7 @@ LLM real, para avaliar a qualidade das respostas: `pip install -r requirements-l
 
 ## CI
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em push, pull request e manualmente. Instala as dependências, roda os testes, confere as saídas financeiras do D1 e do D2 contra as versionadas, roda o benchmark, faz o build do portal, sobe a API numa pasta temporária limpa, instala o Chromium e percorre o roteiro E2E (14 passos, cada um conferindo texto na tela, com capturas). Capturas, logs e resultados ficam no artefato `evidencias-ci` de cada execução, inclusive quando algo falha. Não usa segredo nem dado de produção. Dois jobs do D6 rodam junto, também sem credencial da AWS: `contrato-agentcore` constrói as imagens do Runtime e da API e testa a cadeia com um Gateway falso; `infra-lint` passa `cfn-lint` e `shellcheck` na infra.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em push, pull request e manualmente. Instala as dependências, roda os testes, confere as saídas financeiras do D1 e do D2 contra as versionadas, roda o benchmark, faz o build do portal, sobe a API numa pasta temporária limpa, instala o Chromium e percorre o roteiro E2E (16 passos, cada um conferindo texto na tela, com capturas). Capturas, logs e resultados ficam no artefato `evidencias-ci` de cada execução, inclusive quando algo falha. Não usa segredo nem dado de produção. Dois jobs do D6 rodam junto, também sem credencial da AWS: `contrato-agentcore` constrói as imagens do Runtime e da API e testa a cadeia com um Gateway falso; `infra-lint` passa `cfn-lint` e `shellcheck` na infra.
 
 ## Estrutura
 
