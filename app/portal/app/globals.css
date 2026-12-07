@@ -1,19 +1,32 @@
-:root {
-  --fundo: #f6f7f9; --papel: #fff; --texto: #1d2430; --mudo: #667085; --borda: #e3e6eb;
-  --acento: #1f6feb; --erro: #b42318; --ok: #067647; --aviso: #b54708;
+@font-face {
+  font-family: Inter;
+  src: url("/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --fundo: #0f1217; --papel: #171b22; --texto: #e6e8ec; --mudo: #98a2b3; --borda: #2a303a;
-          --acento: #58a6ff; --erro: #f97066; --ok: #47cd89; --aviso: #fdb022; }
+
+/* Paleta compartilhada pelo portal do cliente e pelo Studio. */
+:root {
+  color-scheme: light;
+  --fundo: #f7f9fb;
+  --papel: #fff;
+  --texto: #102943;
+  --mudo: #54677b;
+  --borda: #d9e3e9;
+  --acento: #00766f;
+  --erro: #b3332c;
+  --ok: #087148;
+  --aviso: #965615;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.5 system-ui, sans-serif; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
 main.estreito { max-width: 760px; }
 h1 { margin: 0; font-size: 1.5rem; } h2 { font-size: 1.1rem; margin: 0 0 12px; } h3 { font-size: 1rem; margin: 16px 0 6px; }
 a { color: var(--acento); }
 button, select, input { font: inherit; color: inherit; }
-button { background: var(--papel); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button { background: var(--papel); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 13px; cursor: pointer; }
 button.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
 button.link { border: 0; background: none; padding: 0; color: var(--acento); text-align: left; word-break: break-all; }
 select, input { background: var(--papel); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; }
@@ -24,13 +37,14 @@ input.largo { flex: 1; min-width: 0; }
 .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin: 8px 0 16px; overflow-x: auto; }
 .abas button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; white-space: nowrap; }
 .abas button.ativa { border-bottom-color: var(--acento); font-weight: 600; }
-.painel { background: var(--papel); border: 1px solid var(--borda); border-radius: 10px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+.painel { background: var(--papel); border: 1px solid var(--borda); border-radius: 14px; padding: clamp(15px, 2vw, 24px); margin-bottom: 16px; overflow-x: auto; box-shadow: 0 2px 6px #0d344805; }
 .painel.alerta { border-color: var(--aviso); }
 .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .cartao { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; text-align: left; }
 .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .numeros div { display: flex; flex-direction: column; } .numeros strong { font-size: 1.3rem; }
 table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+thead { background: #f2f6f8; }
 th { font-weight: 600; color: var(--mudo); font-size: .85rem; }
 .selo { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--borda); margin-left: 6px; }
 .selo.aceito, .selo.aprovado, .selo.aplicado, .selo.fechada { color: var(--ok); border-color: var(--ok); }
@@ -93,3 +107,13 @@ ol.trilha-tempo li::before { content: ""; position: absolute; left: -6px; top: 1
 .memoria, .fontes td, .fontes summary, .memoria .link { overflow-wrap: anywhere; }
 .memoria dd { margin-inline-start: 0; }
 @media (max-width: 600px) { .balao { max-width: 100%; } }
+
+:focus-visible { outline: 3px solid #1681ab; outline-offset: 3px; }
+button:hover:enabled { border-color: var(--acento); }
+button.primario:hover:enabled { background: #005f59; }
+button.link:hover:enabled { text-decoration: underline; }
+button:disabled { cursor: not-allowed; }
+.marca-medipreco { display: block; max-width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
