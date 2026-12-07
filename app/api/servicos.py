@@ -516,6 +516,19 @@ class Estado:
                         "ajustes_da_competencia": [_aj(a) for a in ajustes if a.competencia_origem == n["competencia"]]})
         return out
 
+    def quantidades_conciliadas(self, linha) -> dict | None:
+        nota = linha.nota
+        itens = [n for n in nota.itens_nota if n["item"].startswith("Mensalidade")]
+        if len(itens) != 1 or itens[0]["base_calculo"] not in ("titulares", "vidas"):
+            return None
+        calc = self.calcular(self.contratos[nota.cliente], nota.competencia, nota.contagem_em,
+                             detalhar=False, base=self.base_kit)
+        corte = calc.linha(nota.cnpj_tomador, nota.item_motor)
+        if corte.base_calculo != itens[0]["base_calculo"]:
+            return None
+        return {"unidade": corte.base_calculo, "cobradas": int(itens[0]["quantidade"]),
+                "no_corte": int(corte.quantidade), "unitario": itens[0]["valor_unitario"]}
+
     def divergencias(self, org_id: str) -> list[dict]:
         out = []
         for l in self.conciliacao.linhas:

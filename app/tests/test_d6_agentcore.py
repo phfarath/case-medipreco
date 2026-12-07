@@ -360,3 +360,43 @@ def test_gateway_le_sse_e_erros_mcp():
     g = ClienteGateway("http://gw/mcp", "medipreco", http=httpx.Client(transport=httpx.MockTransport(transporte)))
     with pytest.raises(ErroGateway):
         g.chamar("previa", {"bilhete": "b"})
+
+
+@pytest.mark.parametrize(("usuario", "pergunta", "nome", "trechos"), [
+    ("bravo", "Qual é a prévia da minha próxima fatura?", "previa", ["valor confirmado"]),
+    ("delta", "Qual a estimativa da mensalidade?", "previa", ["48.760,00"]),
+    ("bravo", "Quais pendências estão bloqueando meu fechamento?", "pendencias", ["livre"]),
+    ("delta", "O que falta para fechar?", "pendencias", ["livre"]),
+    ("bravo", "Qual é a situação do arquivo que enviei?", "status_lote", ["Não encontrei arquivo"]),
+    ("delta", "Minha planilha chegou?", "status_lote", ["Não encontrei arquivo"]),
+    ("bravo", "Por que a nota NF-01187 cobrou 499 titulares se temos apenas 332 titulares?", "explicar_contagem",
+     ["NF-01187", "setembro de 2026", "499 titulares", "332 titulares", "15,00", "7.485,00", "4.980,00",
+      "2.505,00", "2.490,00", "2.475,00"]),
+    ("bravo", "Detalhe a fatura de 2026-09", "explicar_contagem", ["NF-01187", "2.505,00"]),
+    ("aurora", "Consulte NF-01187", "explicar_contagem", ["Não encontrei essa nota"]),
+    ("bravo", "Qual o valor da nota de setembro de 2024?", "explicar_contagem", ["Não encontrei essa nota"]),
+    ("delta", "Qual o valor da NF-01257?", "explicar_contagem", ["NF-01257", "4.941 vidas"]),
+])
+def test_leituras_locais_e_remotas(nuvem, usuario, pergunta, nome, trechos):
+    api = nuvem.api
+    rh = entrar(api, "rh." + usuario)
+    for remoto in (True, False):
+        nuvem.agente.executor = nuvem.executor if remoto else None
+        r = api.post("/api/conversas", headers=escrita(rh), json={"texto": pergunta})
+        assert r.status_code == 201, r.text
+        d = r.json()
+        assert d["classificacao"]["metodo"] == ("aws_agentcore:regras" if remoto else "regras")
+        assert d["conversa"]["status"] == "aberta"
+        t = d["conversa"]["mensagens"][-1]["texto"]
+        assert all(x in t for x in trechos), t
+    assert gateway_falso_chamadas(nuvem) == [nome]
+
+
+def test_arquivo_e_bloqueio_da_quarentena(nuvem):
+    from test_agente import subir_carga_delta, dizer
+    rh, lote, conv = subir_carga_delta(nuvem.api)
+    for texto, trecho in [("Meu arquivo entrou?", lote["id"]), ("Há bloqueios no fechamento?", "quarentena: 1")]:
+        d = dizer(nuvem.api, rh, conv["id"], texto)
+        assert trecho in d["conversa"]["mensagens"][-1]["texto"]
+        assert d["conversa"]["status"] == "aguardando_cliente"
+    assert gateway_falso_chamadas(nuvem) == ["status_lote", "pendencias"]

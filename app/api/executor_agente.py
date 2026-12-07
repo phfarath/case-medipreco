@@ -99,7 +99,7 @@ def validar_resposta(d: Any) -> dict:
         _exige(isinstance(f.get("entrada", {}), dict) and isinstance(f.get("ok"), bool), "ferramenta: campos")
     r = d.get("rascunho")
     if r is not None:
-        _exige(isinstance(r, dict) and r.get("chave") in ("explicacao", "previa_atual"), "rascunho: chave")
+        _exige(isinstance(r, dict) and r.get("chave") in ("explicacao", "previa_atual", "previa", "pendencias", "status_lote"), "rascunho: chave")
         _exige(isinstance(r.get("texto"), str) and 0 < len(r["texto"]) <= 4000, "rascunho: texto")
         _exige(isinstance(r.get("metodo"), str) and len(r["metodo"]) <= 80, "rascunho: método")
         _exige(isinstance(r.get("entrada", {}), dict), "rascunho: entrada")

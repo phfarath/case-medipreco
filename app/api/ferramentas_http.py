@@ -90,10 +90,11 @@ class PedidoPendencias(_Base):
 
 
 class PedidoStatusLote(_Base):
-    lote_id: str = Field(pattern=r"^[A-Za-z0-9_.\-]{1,80}$")
+    lote_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.\-]{1,80}$")
 
 
 class PedidoExplicar(_Base):
+    nota_id: str | None = Field(default=None, pattern=r"^NF-[0-9]{1,12}$")
     competencia: str | None = Field(default=None, pattern=COMPETENCIA)
     contagem_cliente: int | None = Field(default=None, ge=0, le=10_000_000)
 
@@ -150,9 +151,8 @@ def registrar(app: FastAPI, est: Any, ag: Any, bilhetes: Bilhetes) -> bool:
     @app.post("/api/ferramentas/explicar_contagem", operation_id="explicar_contagem", include_in_schema=False)
     def explicar_contagem(p: PedidoExplicar, chave: str | None = cab) -> dict:
         b = autorizar(chave, p.bilhete)
-        comp = p.competencia or ag._ultima_competencia(b["org"])
-        return executar("explicar_contagem", b, {"competencia": comp, "contagem_cliente": p.contagem_cliente},
-                        lambda: ag.f.explicar_contagem(b["org"], comp, p.contagem_cliente))
+        args = p.model_dump(exclude={"bilhete"}, exclude_none=True)
+        return executar("explicar_contagem", b, args, lambda: ag.f.explicar_contagem(b["org"], **args))
 
     return True
 
@@ -186,9 +186,9 @@ def openapi_ferramentas(url_publica: str) -> dict:
             "/api/ferramentas/pendencias": _op("pendencias", "Pendências que bloqueiam o fechamento.", {}, []),
             "/api/ferramentas/status_lote": _op(
                 "status_lote", "Situação de um lote recebido e o impacto dele na prévia.",
-                {"lote_id": {"type": "string", "pattern": r"^[A-Za-z0-9_.\-]{1,80}$"}}, ["lote_id"]),
+                {"lote_id": {"type": "string", "pattern": r"^[A-Za-z0-9_.\-]{1,80}$"}}, []),
             "/api/ferramentas/explicar_contagem": _op(
                 "explicar_contagem", "Por que a nota cobrou N vidas, comparando com a contagem que o RH informou.",
-                {"competencia": comp, "contagem_cliente": {"type": "integer", "minimum": 0, "maximum": 10000000}}, []),
+                {"nota_id": {"type": "string", "pattern": "^NF-[0-9]{1,12}$"}, "competencia": comp, "contagem_cliente": {"type": "integer", "minimum": 0, "maximum": 10000000}}, []),
         },
     }

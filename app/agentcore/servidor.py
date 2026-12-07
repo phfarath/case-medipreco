@@ -19,7 +19,7 @@ from billing.operacao.llm import cliente_do_ambiente
 from .gateway import ClienteGateway, gateway_do_ambiente
 
 log = logging.getLogger("medipreco.agentcore")
-CAMPOS = {"versao", "org", "conversa", "texto", "agora", "workflow", "personalizar", "bilhete"}
+CAMPOS = {"versao", "org", "conversa", "texto", "agora", "workflow", "personalizar", "lote_conversa", "bilhete"}
 
 
 def criar(gateway: ClienteGateway | None = None, llm: Any = None, usar_ambiente: bool = True) -> FastAPI:

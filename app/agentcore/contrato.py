@@ -45,10 +45,10 @@ def main(base: str) -> int:
     if msgs[0].get("dados", {}).get("turno") != "aws_agentcore":
         falhas.append(f"turno = {msgs[0].get('dados', {}).get('turno')!r}")
     ch = c.get("/api/studio/agente/chamadas", headers=op).json()
-    gw = [x for x in ch if x["workflow"] == "aws_agentcore_gateway"]
+    gw = [x for x in ch if x["workflow"] == "aws_agentcore_gateway" and x["conversa_id"] == d["conversa"]["id"]]
     if not gw or not all(x["ok"] for x in gw):
         falhas.append(f"ferramentas pelo Gateway: {[(x['nome'], x['ok']) for x in gw]}")
-    rt = [x for x in ch if x["metodo"] == "aws_agentcore:runtime"]
+    rt = [x for x in ch if x["metodo"] == "aws_agentcore:runtime" and x["conversa_id"] == d["conversa"]["id"]]
     print(f"turno remoto: {len(rt)} chamada(s), latência {rt[0]['latencia_ms'] if rt else '-'} ms; "
           f"ferramentas pelo Gateway: {[x['nome'] for x in gw]}")
     for f in falhas:

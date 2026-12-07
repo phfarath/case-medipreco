@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from .llm import MODELO_PEQUENO, ClienteLLM, RespostaLLM
 
 INTENCOES = ("confirma_lote_correto", "informa_envio_errado", "contestacao", "duvida_cobranca", "pedido_humano",
-             "outro")
+             "consultar_previa", "consultar_pendencias", "consultar_arquivo", "outro")
 INTENCOES_DE_ACAO = {"informa_envio_errado", "confirma_lote_correto"}
 LIMIAR_CONFIANCA = 0.6
 
@@ -109,6 +109,29 @@ def por_regras(texto: str) -> Classificacao:
         for p, peso in regras:
             if re.search(p, n):
                 pontos[intencao] = max(pontos[intencao], peso) + (0.1 if pontos[intencao] else 0)
+    # Consultas de leitura combinam assunto e finalidade em qualquer ordem.
+    # Uma confirmação, contestação ou solicitação humana continua no fluxo original.
+    if not any(pontos[k] for k in (*INTENCOES_DE_ACAO, "contestacao", "pedido_humano")):
+        def tem(padrao: str) -> bool:
+            return bool(re.search(padrao, n))
+
+        leituras = {
+            "consultar_previa": tem(r"\b(previa|previsao|estimativa|projecao)\b") or
+                (tem(r"\b(proxim[ao]|abert[ao])\b") and tem(r"\b(fatura|mensalidade|cobranca|fechamento)\b")),
+            "consultar_pendencias": tem(r"\b(pendencias?|bloqueios?)\b") or
+                (tem(r"\bfech(a|ar|amento)\b") and tem(r"\b(imped|trav|bloque|falta)")),
+            "consultar_arquivo": tem(r"\b(arquivo|lote|planilha|carga|envio)\b") and
+                tem(r"\b(status|situacao|andamento|recebid|receberam|processad|entrou|chegou|quarentena|analis)"),
+        }
+        consultas = [k for k, encontrou in leituras.items() if encontrou]
+        if len(consultas) == 1:
+            pontos[consultas[0]] = 1.0
+            pontos["duvida_cobranca"] = 0
+        elif len(consultas) > 1:
+            pontos = {k: 0.0 for k in pontos}
+        if tem(r"\bnf[ -]?\d+\b") or (not consultas and tem(r"\b(nota|fatura)\b") and
+                tem(r"\b(qual|quanto|consulte|consultar|mostr|detalh|competencia|valor)")):
+            pontos["duvida_cobranca"] = 1.0
     ordem = sorted(pontos.items(), key=lambda kv: -kv[1])
     (melhor, p1), (_, p2) = ordem[0], ordem[1]
     flags = sinais_de_risco(texto)

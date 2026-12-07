@@ -334,8 +334,7 @@ Resources:
                                 }
                               },
                               "required": [
-                                "bilhete",
-                                "lote_id"
+                                "bilhete"
                               ]
                             }
                           }
@@ -376,6 +375,10 @@ Resources:
                                 "bilhete": {
                                   "type": "string",
                                   "description": "Bilhete do turno, repassado sem mudança."
+                                },
+                                "nota_id": {
+                                  "type": "string",
+                                  "pattern": "^NF-[0-9]{1,12}$"
                                 },
                                 "competencia": {
                                   "type": "string",

@@ -32,7 +32,7 @@ from billing.operacao.registro import RegistroOperacional
 
 from .auth import Usuario
 from .servicos import Estado, prazo
-from .turno import (SISTEMA_REDATOR, VERSAO_CONTRATO, TEMPLATES_FIXOS, numeros_no_texto, tpl_explicacao,  # noqa: F401  reexportados
+from .turno import (CONSULTAS, FerramentaNaoEncontrada, consultar, saida_json, SISTEMA_REDATOR, VERSAO_CONTRATO, TEMPLATES_FIXOS, numeros_no_texto, tpl_explicacao,  # noqa: F401  reexportados
                     tpl_lote_suspeito)
 from .turno import competencia_no_texto as _competencia_no_texto
 
@@ -44,7 +44,7 @@ MESES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "mai
          "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
 
 
-class NaoEncontrado(LookupError):
+class NaoEncontrado(FerramentaNaoEncontrada):
     pass
 
 
@@ -105,7 +105,12 @@ class Ferramentas:
                       "lotes_em_quarentena": len(self.e.lotes_em_quarentena(org))}, fatos)
 
     # ---------------------------------------------------------------- lote
-    def status_lote(self, org: str, lote_id: str) -> Saida:
+    def status_lote(self, org: str, lote_id: str | None = None) -> Saida:
+        if lote_id is None:
+            ultimo = self.e.loja.um("SELECT id FROM lote WHERE org_id=? ORDER BY recebido_em DESC, rowid DESC LIMIT 1", org)
+            if ultimo is None:
+                raise NaoEncontrado("arquivo")
+            lote_id = ultimo["id"]
         l = self.e.loja.um("SELECT * FROM lote WHERE id=? AND org_id=?", lote_id, org)
         if l is None:
             raise NaoEncontrado(lote_id)
@@ -155,16 +160,22 @@ class Ferramentas:
         return Saida(dados, fatos)
 
     # ---------------------------------------------------------------- contagem cobrada x contagem do cliente
-    def explicar_contagem(self, org: str, competencia: str, contagem_cliente: int | None = None) -> Saida:
+    def explicar_contagem(self, org: str, competencia: str | None = None, contagem_cliente: int | None = None,
+                          nota_id: str | None = None) -> Saida:
         """Por que a nota cobrou N vidas: decompõe a diferença em saídas comunicadas depois da contagem,
         separadas pela data em que aconteceram em relação ao dia do corte. Só contagens; nenhuma vida sai daqui."""
         clientes = {c.cliente: c for c in self.e.contratos_da_org(org)}
-        itens = [n for n in self.e.notas if n["cliente"] in clientes and n["competencia"] == competencia]
+        itens = [n for n in self.e.notas if n["cliente"] in clientes and (not nota_id or n["nota_id"] == nota_id)]
+        if not competencia and itens:
+            competencia = max(n["competencia"] for n in itens)
+        itens = [n for n in itens if n["competencia"] == competencia]
         if not itens:
-            raise NaoEncontrado(f"nota de {competencia}")
+            raise NaoEncontrado("nota")
+        if len({n["nota_id"] for n in itens}) > 1:
+            return Saida({"pedir_nota": True}, {})
         c = clientes[itens[0]["cliente"]]
-        if c.tipo_regra != "foto_dia":
-            raise NaoEncontrado("explicação por foto do dia só vale para contratos com dia de apuração")
+        if c.tipo_regra != "foto_dia" or nota_id:
+            return self._nota_conciliada(org, c, itens[0]["nota_id"], competencia)
         agora = self.e.agora()
         contagem_em = datetime.fromisoformat(itens[0]["contagem_em"])
         corte = contagem_em.date()
@@ -228,11 +239,46 @@ class Ferramentas:
                                         (("antes", 1), ("no_dia", 1), ("depois", 1), ("entradas_tardias", -1))))
         return Saida(dados, fatos, tuple(relacoes))
 
+    def _nota_conciliada(self, org, contrato, nota_id, competencia) -> Saida:
+        linhas = [l for l in self.e.conciliacao.linhas if l.nota.cliente == contrato.cliente
+                  and l.nota.nota_id == nota_id and l.nota.competencia == competencia]
+        if not linhas:
+            raise NaoEncontrado("nota")
+        ref = f"nota:{nota_id}"
+        fatos = {}
+
+        def fato(chave, conceito, valor, unidade):
+            fatos[chave] = self._fato(org, chave, conceito, valor, unidade, ref, competencia)
+
+        fato("nota", "nota", nota_id, "texto")
+        fato("comp", "competencia", competencia, "competencia")
+        for chave, atributo in (("valor_cobrado", "C"), ("valor_corte", "R_corte"), ("processo", "P"),
+                                ("emissao", "R_emis"), ("valor_hoje", "R_hoje")):
+            conceito = "valor_pela_regra_hoje" if chave == "valor_hoje" else chave
+            fato(chave, conceito, sum(getattr(l, atributo) for l in linhas), "reais")
+        relacoes = []
+        for chave, base in (("execucao", "processo"), ("na_emissao", "emissao"), ("na_extracao", "valor_hoje")):
+            # Perspectiva do RH: positivo = foi cobrado a mais.
+            fato(chave, "diferenca_valor", fatos["valor_cobrado"].valor - fatos[base].valor, "reais")
+            relacoes.append(Relacao(chave, chave, (("valor_cobrado", 1), (base, -1))))
+        # Só comparamos quantidades da mensalidade na mesma unidade. Ajustes já entram nos totais.
+        if len(linhas) == 1:
+            q = self.e.quantidades_conciliadas(linhas[0])
+            if q:
+                unidade = q["unidade"]
+                fato("cobradas", "titulares_cobrados" if unidade == "titulares" else "vidas_cobradas", q["cobradas"], unidade)
+                fato("no_corte", unidade + "_no_corte", q["no_corte"], unidade)
+                if q["unitario"] is not None:
+                    fato("unitario", "preco_unitario", q["unitario"], "reais")
+        return Saida({"historica": True, "competencia": competencia, "ref_nota": ref}, fatos, tuple(relacoes))
+
     # ---------------------------------------------------------------- pendências (contagem por tipo)
     def pendencias(self, org: str) -> Saida:
         rows = self.e.loja.todos("SELECT tipo, para, COUNT(*) n FROM pendencia WHERE org_id=? AND status='aberta' "
                                  "GROUP BY tipo, para ORDER BY tipo", org)
-        return Saida({"org_id": org, "por_tipo": [dict(r) for r in rows]}, {})
+        fatos = {tipo: self._fato(org, tipo, "pendencias_bloqueantes", sum(r["n"] for r in rows if r["tipo"] == tipo),
+                                  "quantidade", "pendencias:fechamento") for tipo in self.e.BLOQUEIAM_FECHAMENTO}
+        return Saida({"org_id": org, "por_tipo": [dict(r) for r in rows]}, fatos)
 
 
 # =====================================================================================================================
@@ -276,6 +322,7 @@ class Agente:
         outras = {o.nome for oid, o in self.e.orgs.items() if oid != org}
         conferir = lambda t: verificar(t, fatos, org, obrigatorios=obrig, relacoes=relacoes,  # noqa: E731
                                        outras_orgs=outras)
+        motivo = "sem_cliente" if personalizar else "consulta_deterministica"
         texto, metodo = txt_tpl, "template"
         if remoto is not None and remoto[1].startswith("llm:"):
             t1 = time.perf_counter()
@@ -283,6 +330,7 @@ class Agente:
             self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
                            conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados,
                                                              "origem": "aws_agentcore"})
+            motivo = "aceito" if v.ok else "reprovado"
             if v.ok:
                 texto, metodo = remoto[0], f"aws_agentcore:{remoto[1]}"
         elif remoto is None and personalizar and self.llm is not None:
@@ -299,9 +347,11 @@ class Agente:
                 v = conferir(resp.texto)
                 self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
                                conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados})
+                motivo = "aceito" if v.ok else "reprovado"
                 if v.ok:
                     texto, metodo = resp.texto, f"llm:{resp.modelo}"
             except Exception as ex:                               # LLM fora do ar: segue o template
+                motivo = "falha_llm"
                 self.r.chamada(org, "redacao", workflow, "llm", (time.perf_counter() - t0) * 1000, False, agora,
                                conversa_id, workflow, MODELO_PEQUENO, erro=type(ex).__name__)
         if metodo == "template":
@@ -314,7 +364,7 @@ class Agente:
         usados = sorted(set(re.findall(r"\{f:([a-z0-9_]+)\}", texto)))
         afirmacoes = [{"id": k, "conceito": fatos[k].conceito, "valor": str(fatos[k].valor), "unidade": fatos[k].unidade,
                        "competencia": fatos[k].competencia, "fonte": fatos[k].fonte} for k in usados]
-        return montar(texto, fatos), {"redacao": metodo, "afirmacoes": afirmacoes}
+        return montar(texto, fatos), {"redacao": metodo, "motivo_redacao": motivo, "afirmacoes": afirmacoes}
 
     def _dizer(self, org: str, cid: str, chave_tpl: str, fatos: dict, workflow: str, dados: dict | None = None) -> None:
         txt, obrig = TEMPLATES_FIXOS[chave_tpl]
@@ -449,6 +499,8 @@ class Agente:
         pedido = {"versao": VERSAO_CONTRATO, "org": org, "conversa": cid, "texto": texto, "agora": agora.isoformat(),
                   "workflow": conv["workflow"], "personalizar": True,
                   "bilhete": self.bilhetes.emitir(org, cid, agora) if self.bilhetes else None}
+        if (conv["ref"] or "").startswith("lote:"):
+            pedido["lote_conversa"] = conv["ref"].removeprefix("lote:")
         try:
             t = self.executor.turno(pedido, texto)
         except AgentCoreIndisponivel as ex:
@@ -502,8 +554,8 @@ class Agente:
                 self.r.status_conversa(cid, "aguardando_operacao", agora)
                 self._dizer(org, cid, "contestacao_recebida", {}, conv["workflow"] or "W8")
             return
-        if c.intencao == "duvida_cobranca":
-            return self.w10_explicar(conv, texto, remoto)
+        if c.intencao in CONSULTAS:
+            return self.w10_explicar(conv, texto, remoto, c.intencao)
         return self._handoff(conv, "handoff", f"Mensagem fora do fluxo ({c.intencao})")
 
     def _handoff(self, conv: dict, tpl: str, titulo: str) -> None:
@@ -537,50 +589,34 @@ class Agente:
                           AGENTE, agora, f"proposta:{pid}", {"proposta": pid, "impacto": s.dados["impacto"]})
             self._dizer(org, cid, "envio_errado_recebido", s.fatos, "W2", {"proposta": pid})
 
-    def w10_explicar(self, conv: dict, texto: str, remoto: Any = None) -> None:
-        """W10: pergunta sobre cobrança → ferramentas → resposta verificada (LLM só reescreve o tom).
-
-        D6: com um turno remoto, as entradas que o Runtime escolheu são conferidas (competência bem formada,
-        contagem escrita pelo RH) e os fatos são RECALCULADOS aqui; o rascunho remoto só vale se passar no
-        verificador contra esses fatos locais. Senão, o caminho é o mesmo do modo local."""
-        from .executor_agente import entrada_w10_valida
+    def w10_explicar(self, conv, texto, remoto=None, intencao="duvida_cobranca") -> None:
         org, cid = conv["org_id"], conv["id"]
-        nums = numeros_no_texto(texto)
-        r = (remoto.rascunho if remoto is not None else None) or None
-        if r is not None and not (r["chave"] == "explicacao" and entrada_w10_valida(r.get("entrada", {}), texto, nums)):
-            r = None                                    # previa_atual ou entrada suspeita: o texto sai do caminho local
-        comp = ((r or {}).get("entrada", {}).get("competencia") or _competencia_no_texto(texto, self.e.agora())
-                or self._ultima_competencia(org))
-        try:
-            prev = self.f.explicar_contagem(org, comp, None)
-            cobradas = prev.dados["vidas_cobradas"]
-            cliente = (r["entrada"].get("contagem_cliente") if r is not None
-                       else next((n for n in nums if n != cobradas), None))
-            s = self._ferramenta(org, "explicar_contagem", lambda: self.f.explicar_contagem(org, comp, cliente),
-                                 {"competencia": comp, "contagem_cliente": cliente}, cid, "W10")
-        except NaoEncontrado:
-            s = self._ferramenta(org, "previa", lambda: self.f.previa(org), {}, cid, "W10")
-            with self.e.loja.transacao():
-                self._dizer(org, cid, "previa_atual", {k: v for k, v in s.fatos.items() if "_" not in k}, "W10")
-                self.r.status_conversa(cid, "aberta", self.e.agora())
-            return
-        txt, obrig = tpl_explicacao(s.dados, s.fatos)
-        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True, relacoes=s.relacoes,
-                                          remoto=(r["texto"], r["metodo"]) if r is not None else None)
+
+        def chamar(nome, args):
+            fn = getattr(self.f, nome)  # nome vem do conjunto fechado em consultar
+            s = self._ferramenta(org, nome, lambda: fn(org, **args), args, cid, "W10")
+            return saida_json(s.dados, s.fatos, s.relacoes)
+
+        lid = conv["ref"].removeprefix("lote:") if (conv["ref"] or "").startswith("lote:") else None
+        nome, args, dados, fatos, relacoes, txt, obrig = consultar(intencao, texto, self.e.agora(), chamar, lid)
+        r = remoto.rascunho if remoto else None
+        valido = r and r["chave"] == "explicacao" and r["entrada"] == args and "vidas_cobradas" in dados
+        texto_final, meta = self._redigir(org, txt, obrig, fatos, cid, "W10",
+                                          personalizar=remoto is None and "vidas_cobradas" in dados, relacoes=relacoes,
+                                          remoto=(r["texto"], r["metodo"]) if valido else None)
+        if remoto and r and (valido or "vidas_cobradas" not in dados):
+            if r.get("motivo") != "aceito" or meta["redacao"] != "template":
+                meta["motivo_redacao"] = r.get("motivo", meta["motivo_redacao"])
         acoes = []
-        if s.dados["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-            acoes.append({"tipo": "abrir_contestacao", "ref": s.dados["ref_nota"],
+        if dados.get("comunicadas_depois_da_contagem", {}).get("saidas_antes_do_corte"):
+            acoes.append({"tipo": "abrir_contestacao", "ref": dados["ref_nota"],
                           "descricao": "Abrir contestação da diferença para a operação avaliar"})
         with self.e.loja.transacao():
             self.r.mensagem(cid, "agente", AGENTE, texto_final, self.e.agora(),
-                            dados={**meta, "ferramentas": ["explicar_contagem"], "refs": [s.dados["ref_calculo"],
-                                                                                         s.dados["ref_nota"]],
+                            dados={**meta, "ferramentas": [nome], "refs": sorted({f.fonte for f in fatos.values()}),
                                    "acoes_sugeridas": acoes})
-            self.r.status_conversa(cid, "aberta", self.e.agora())
-
-    def _ultima_competencia(self, org: str) -> str:
-        cli = {c.cliente for c in self.e.contratos_da_org(org)}
-        return max(n["competencia"] for n in self.e.notas if n["cliente"] in cli)
+            if conv["workflow"] != "W2":
+                self.r.status_conversa(cid, "aberta", self.e.agora())
 
     # ---------------------------------------------------------------- operação responde
     def responder(self, u: Usuario, cid: str, texto: str, encerrar: bool = False) -> dict:

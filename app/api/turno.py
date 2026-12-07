@@ -20,7 +20,7 @@ from decimal import Decimal
 from typing import Callable
 
 from billing.operacao.classificador import Classificador, normalizar, sinais_de_risco
-from billing.operacao.fatos import Fato, Relacao, montar, verificar
+from billing.operacao.fatos import MARCADOR, Fato, Relacao, montar, verificar
 from billing.operacao.llm import MODELO_PEQUENO, ClienteLLM
 
 MESES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
@@ -124,15 +124,19 @@ def competencia_no_texto(texto: str, agora: datetime) -> str | None:
     m = re.search(r"\b(0?[1-9]|1[0-2])/(20\d\d)\b", n)
     if m:
         return f"{m.group(2)}-{int(m.group(1)):02d}"
+    iso = re.search(r"\b(20\d\d)-(0[1-9]|1[0-2])\b", n)
+    if iso:
+        return iso.group()
     for nome, mes in MESES.items():
-        if re.search(rf"\b{nome}\b", n):
+        if m := re.search(rf"\b{nome}\b(?:\s+(?:de\s+)?(20\d\d))?", n):
             a = agora.year if mes <= agora.month else agora.year - 1
-            return f"{a}-{mes:02d}"
+            return f"{m.group(1) or a}-{mes:02d}"
     return None
 
 
 def numeros_no_texto(texto: str) -> list[int]:
     """Contagens citadas pelo RH (ex.: "718", "1.200"); anos não contam."""
+    texto = re.sub(r"\bnf[ -]?\d+\b|\b\d{1,4}[-/]\d{1,4}\b", "", texto, flags=re.I)
     return [int(x.replace(".", "")) for x in re.findall(r"\b\d{1,3}(?:\.\d{3})+\b|\b\d{2,6}\b", texto)
             if not re.fullmatch(r"20\d\d", x)]
 
@@ -176,6 +180,76 @@ class FerramentaNaoEncontrada(LookupError):
 Ferramenta = Callable[[str, dict], dict]     # (nome, argumentos sem bilhete) -> {"dados", "fatos", "relacoes"}
 
 
+CONSULTAS = {"consultar_previa": "previa", "consultar_pendencias": "pendencias",
+             "consultar_arquivo": "status_lote", "duvida_cobranca": "explicar_contagem"}
+
+
+def consultar(intencao, texto, agora, chamar, lote_conversa=None):
+    """Mesma seleção no Runtime e na reconferência local. Os argumentos vêm da pergunta e da conversa."""
+    nome = CONSULTAS[intencao]
+    args = {}
+    comp = competencia_no_texto(texto, agora)
+    nota = re.search(r"\bnf[ -]?(\d+)\b", texto, re.I)
+    if nome == "previa" and (comp or nota):
+        nome = "explicar_contagem"
+    if nome == "explicar_contagem":
+        if nota:
+            args["nota_id"] = "NF-" + nota.group(1)
+        if comp:
+            args["competencia"] = comp
+    if nome == "status_lote":
+        lote = re.search(r"\bLT-[\w-]+", texto, re.I)
+        lid = lote.group().upper() if lote else lote_conversa
+        if lid:
+            args["lote_id"] = lid
+    try:
+        s = chamar(nome, args)
+    except FerramentaNaoEncontrada:
+        txt = ("Não encontrei essa nota na sua empresa. Confira o número e a competência." if nome == "explicar_contagem"
+               else "Não encontrei arquivo para essa consulta na sua empresa.")
+        return nome, args, {}, {}, (), txt, set()
+    d = s["dados"]
+    if nome == "explicar_contagem" and "vidas_cobradas" in d:
+        cliente = next((n for n in numeros_no_texto(texto) if n != d["vidas_cobradas"]), None)
+        args = {**args, "competencia": d["competencia"], "contagem_cliente": cliente}
+        if cliente is not None:
+            s = chamar(nome, args)
+            d = s["dados"]
+    fatos = {f["id"]: fato_de_json(f) for f in s["fatos"]}
+    relacoes = tuple(relacao_de_json(r) for r in s.get("relacoes", []))
+    if nome == "previa":
+        txt, obrig = TEMPLATES_FIXOS["previa_atual"]
+        if "proj" in fatos:
+            txt += " Com o arquivo em análise, a projeção é {f:proj}."
+    elif nome == "pendencias":
+        txt = ("O fechamento está livre de pendências bloqueantes." if not any(f.valor for f in fatos.values())
+               else "Pendências que impedem o fechamento. Lotes em quarentena: {f:lote_suspeito}. "
+                    "Contestações abertas: {f:contestacao}.")
+        obrig = set(MARCADOR.findall(txt))
+    elif nome == "status_lote":
+        status = {"suspeito": "em análise, fora do valor confirmado", "aceito": "aceito", "anulado": "desconsiderado",
+                  "rejeitado": "rejeitado", "parcialmente_aceito": "parcialmente aceito", "liberado": "liberado"}
+        txt = ("O arquivo " if args else "O último arquivo recebido, ") + "{f:lote}, está " + status[d["situacao"]] + "."
+        obrig = {"lote"}
+    elif d.get("pedir_nota"):
+        txt, obrig = "Há mais de uma nota nessa competência. Qual é o número da NF?", set()
+    elif d.get("historica"):
+        txt = "Nota {f:nota}, de {f:comp}. Valor cobrado: {f:valor_cobrado}. Apuração no corte: {f:valor_corte}."
+        if "no_corte" in fatos:
+            txt += " Quantidade na mensalidade: {f:cobradas}. Quantidade no corte: {f:no_corte}."
+            if "unitario" in fatos:
+                txt += " Preço por unidade: {f:unitario}."
+        for k, rotulo in (("execucao", "Erro de execução"), ("na_emissao", "Saldo na emissão"),
+                          ("na_extracao", "Saldo com os dados da extração")):
+            valor = fatos[k].valor
+            txt += " " + rotulo + ": {f:" + k + "}" + (" (a mais na nota)." if valor > 0 else
+                                                        " (a menos na nota)." if valor < 0 else ".")
+        obrig = set(MARCADOR.findall(txt))
+    else:
+        txt, obrig = tpl_explicacao(d, fatos)
+    return nome, args, d, fatos, relacoes, txt, obrig
+
+
 def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None = None) -> dict:
     """Classifica, escolhe ferramentas em código, busca os fatos e redige um rascunho. Não decide ação nenhuma.
 
@@ -209,8 +283,16 @@ def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None 
 
     rascunho = None
     livre = not (c.flags.get("injecao") or c.flags.get("ambigua") or c.flags.get("dado_saude"))
-    if livre and c.intencao == "duvida_cobranca":
-        rascunho = _rascunho_w10(org, texto, agora, chamar, llm if pedido.get("personalizar") else None, usos_llm)
+    if livre and c.intencao in CONSULTAS:
+        nome, entrada, dados, fatos, relacoes, txt, obrig = consultar(
+            c.intencao, texto, agora, chamar, pedido.get("lote_conversa"))
+        chave = "explicacao" if nome == "explicar_contagem" else nome
+        personalizar = pedido.get("personalizar") and "vidas_cobradas" in dados
+        rascunho = _rascunho(org, chave, entrada, txt, obrig, fatos, relacoes, llm if personalizar else None, usos_llm)
+        rascunho["motivo"] = ("consulta_deterministica" if "vidas_cobradas" not in dados else
+                              "personalizacao_desligada" if not personalizar else "sem_cliente" if llm is None else
+                              "falha_llm" if not usos_llm[-1]["ok"] else
+                              "aceito" if rascunho["metodo"] != "template" else "reprovado")
     return {"versao": VERSAO_CONTRATO,
             "classificacao": {"intencao": c.intencao, "confianca": c.confianca, "metodo": c.metodo,
                               "flags": {k: bool(v) for k, v in c.flags.items()}},
@@ -218,28 +300,7 @@ def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None 
             "latencia_ms": round((time.perf_counter() - t0) * 1000, 3)}
 
 
-def _rascunho_w10(org: str, texto: str, agora: datetime, chamar: Callable[[str, dict], dict],
-                  llm: ClienteLLM | None, usos_llm: list[dict]) -> dict:
-    """O mesmo caminho do W10 local: explicar a contagem da nota; sem nota, a prévia atual."""
-    comp = competencia_no_texto(texto, agora)
-    cliente = None
-    try:
-        s = chamar("explicar_contagem", {"competencia": comp} if comp else {})
-        comp = s["dados"]["competencia"]
-        cliente = next((n for n in numeros_no_texto(texto) if n != s["dados"]["vidas_cobradas"]), None)
-        if cliente is not None:
-            s = chamar("explicar_contagem", {"competencia": comp, "contagem_cliente": cliente})
-        fatos = {f["id"]: fato_de_json(f) for f in s["fatos"]}
-        relacoes = tuple(relacao_de_json(r) for r in s.get("relacoes", []))
-        txt, obrig = tpl_explicacao(s["dados"], fatos)
-        chave, entrada = "explicacao", {"competencia": comp, "contagem_cliente": cliente}
-    except FerramentaNaoEncontrada:
-        s = chamar("previa", {})
-        fatos = {f["id"]: fato_de_json(f) for f in s["fatos"] if "_" not in f["id"]}
-        relacoes = ()
-        txt, obrig = TEMPLATES_FIXOS["previa_atual"]
-        obrig = obrig & set(fatos)
-        chave, entrada = "previa_atual", {}
+def _rascunho(org, chave, entrada, txt, obrig, fatos, relacoes, llm, usos_llm):
     texto_final, metodo, verificado = txt, "template", None
     if llm is not None:
         fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
