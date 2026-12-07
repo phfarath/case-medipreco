@@ -2,7 +2,7 @@
 # Passo 2: constrói o contêiner do turno (ARM64, exigência do Runtime) e envia ao ECR.
 source "$(dirname "$0")/comum.sh"
 precisa aws docker git
-REPO="$(saida "$PILHA_BASE" RepoTurnoUri)"; [ -n "$REPO" ] || erro "rode o 01-base.sh antes"
+REPO="$(aws ecr describe-repositories --repository-names medipreco-turno --query 'repositories[0].repositoryUri' --output text)"
 IMG="$REPO:$(tag_imagem)"
 
 confirmar "  - imagem $IMG (≈ 150 MB)" "centavos por mês de armazenamento no ECR"
