@@ -263,10 +263,14 @@ def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None 
     risco = sinais_de_risco(texto)
     # dado de saúde não vai para LLM nenhum (a FastAPI nem manda; aqui é a segunda trava)
     c, tentativas = Classificador(llm=None if risco["dado_saude"] else llm).classificar(texto)
-    usos_llm = [{"uso": "classificacao", "modelo": r.resposta_llm.modelo, "tokens_entrada": r.resposta_llm.tokens_entrada,
-                 "tokens_saida": r.resposta_llm.tokens_saida, "custo_usd": str(r.resposta_llm.custo_usd),
-                 "latencia_ms": round(lat, 3), "ok": True}
-                for _m, lat, r, _e in tentativas if r is not None and r.resposta_llm is not None]
+    usos_llm = []
+    for metodo, lat, res, erro in tentativas:
+        if not metodo.startswith("llm:"):
+            continue
+        medicao = res.resposta_llm.metricas() if res else {
+            "modelo": metodo.removeprefix("llm:"), "latencia_ms": round(lat, 3),
+            "tokens_entrada": None, "tokens_saida": None, "custo_usd": None}
+        usos_llm.append({"uso": "classificacao", **medicao, "ok": res is not None, "erro": erro})
     chamadas: list[dict] = []
 
     def chamar(nome: str, args: dict) -> dict:
@@ -303,21 +307,20 @@ def executar_turno(pedido: dict, ferramenta: Ferramenta, llm: ClienteLLM | None 
 def _rascunho(org, chave, entrada, txt, obrig, fatos, relacoes, llm, usos_llm):
     texto_final, metodo, verificado = txt, "template", None
     if llm is not None:
-        fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
+        fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items() if k in MARCADOR.findall(txt)}
         t = time.perf_counter()
         try:
             r = llm.completar(SISTEMA_REDATOR, json.dumps({"fatos": fatos_llm, "rascunho": txt}, ensure_ascii=False),
                               MODELO_PEQUENO, max_tokens=500)
-            usos_llm.append({"uso": "redacao", "modelo": r.modelo, "tokens_entrada": r.tokens_entrada,
-                             "tokens_saida": r.tokens_saida, "custo_usd": str(r.custo_usd),
-                             "latencia_ms": round(r.latencia_ms, 3), "ok": True})
+            usos_llm.append({"uso": "redacao", **r.metricas(), "ok": True})
             v = verificar(r.texto, fatos, org, obrigatorios=obrig, relacoes=relacoes)
             verificado = {"ok": v.ok, "motivos": v.motivos}
             if v.ok:                       # o Runtime confere para não mandar lixo; a conferência que vale é a da FastAPI
                 texto_final, metodo = r.texto, f"llm:{r.modelo}"
         except Exception as ex:            # noqa: BLE001  LLM fora do ar ou recusando: fica o template
-            usos_llm.append({"uso": "redacao", "modelo": MODELO_PEQUENO, "tokens_entrada": 0, "tokens_saida": 0,
-                             "custo_usd": "0", "latencia_ms": round((time.perf_counter() - t) * 1000, 3), "ok": False,
+            usos_llm.append({"uso": "redacao", "modelo": getattr(llm, "modelo_bedrock", MODELO_PEQUENO),
+                             "tokens_entrada": None, "tokens_saida": None,
+                             "custo_usd": None, "latencia_ms": round((time.perf_counter() - t) * 1000, 3), "ok": False,
                              "erro": type(ex).__name__})
     return {"chave": chave, "entrada": entrada, "texto": texto_final, "metodo": metodo,
             "verificacao_no_runtime": verificado}

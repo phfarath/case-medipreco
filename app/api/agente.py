@@ -334,15 +334,15 @@ class Agente:
             if v.ok:
                 texto, metodo = remoto[0], f"aws_agentcore:{remoto[1]}"
         elif remoto is None and personalizar and self.llm is not None:
-            fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
+            fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items() if f"{{f:{k}}}" in txt_tpl}
             pedido = json.dumps({"fatos": fatos_llm, "rascunho": txt_tpl}, ensure_ascii=False)
             t0 = time.perf_counter()
             try:
                 resp = self.llm.completar(SISTEMA_REDATOR, pedido, MODELO_PEQUENO, max_tokens=500)
                 self.r.chamada(org, "redacao", workflow, f"llm:{resp.modelo}", resp.latencia_ms, True, agora,
-                               conversa_id, workflow, resp.modelo, entrada={"fatos": sorted(fatos)},
-                               resultado={"real": resp.real}, tokens_entrada=resp.tokens_entrada,
-                               tokens_saida=resp.tokens_saida, custo_usd=str(resp.custo_usd))
+                               conversa_id, workflow, resp.modelo, entrada={"fatos": sorted(fatos_llm)},
+                               resultado={"real": resp.real, "provedor": resp.provedor}, tokens_entrada=resp.tokens_entrada,
+                               tokens_saida=resp.tokens_saida, custo_usd=resp.metricas()["custo_usd"])
                 t1 = time.perf_counter()
                 v = conferir(resp.texto)
                 self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
@@ -353,7 +353,8 @@ class Agente:
             except Exception as ex:                               # LLM fora do ar: segue o template
                 motivo = "falha_llm"
                 self.r.chamada(org, "redacao", workflow, "llm", (time.perf_counter() - t0) * 1000, False, agora,
-                               conversa_id, workflow, MODELO_PEQUENO, erro=type(ex).__name__)
+                               conversa_id, workflow, getattr(self.llm, "modelo_bedrock", MODELO_PEQUENO),
+                               tokens_entrada=None, tokens_saida=None, custo_usd=None, erro=type(ex).__name__)
         if metodo == "template":
             t1 = time.perf_counter()
             v = conferir(texto)
@@ -474,11 +475,11 @@ class Agente:
             for metodo, lat, res, erro in tentativas:
                 rl = res.resposta_llm if res else None
                 self.r.chamada(org, "classificacao", "intencao", metodo, lat, res is not None, agora, cid,
-                               conv["workflow"], rl.modelo if rl else None,
+                               conv["workflow"], metodo.removeprefix("llm:") if metodo.startswith("llm:") else None,
                                resultado={"intencao": res.intencao, "confianca": res.confianca,
                                           "flags": res.flags} if res else {},
-                               tokens_entrada=rl.tokens_entrada if rl else 0, tokens_saida=rl.tokens_saida if rl else 0,
-                               custo_usd=str(rl.custo_usd) if rl else "0", erro=erro)
+                               tokens_entrada=rl.tokens_entrada if rl else None, tokens_saida=rl.tokens_saida if rl else None,
+                               custo_usd=rl.metricas()["custo_usd"] if rl else None if erro else "0", erro=erro)
         guardado = texto if not c.flags.get("dado_saude") else "[mensagem com possível dado de saúde: texto não guardado]"
         with self.e.loja.transacao():
             self.r.mensagem(cid, "cliente", u.usuario_id, guardado, agora, c.intencao, c.confianca, c.flags,
@@ -518,9 +519,10 @@ class Agente:
         for u in t.llm:
             self.r.chamada(org, "classificacao" if u["uso"] == "classificacao" else "redacao", u["uso"],
                            f"aws_agentcore:llm:{u.get('modelo', '?')}", float(u.get("latencia_ms", 0)),
-                           bool(u.get("ok", True)), agora, cid, "aws_agentcore", str(u.get("modelo", ""))[:80],
-                           tokens_entrada=int(u.get("tokens_entrada", 0)), tokens_saida=int(u.get("tokens_saida", 0)),
-                           custo_usd=str(u.get("custo_usd", "0")), erro=u.get("erro"))
+                           bool(u.get("ok", True)), agora, cid, "aws_agentcore", u.get("modelo"),
+                           tokens_entrada=u.get("tokens_entrada"), tokens_saida=u.get("tokens_saida"),
+                           custo_usd=u.get("custo_usd"), erro=u.get("erro"),
+                           resultado=(t.rascunho or {}).get("verificacao_no_runtime") if u["uso"] == "redacao" else {})
         return t
 
     def _despachar(self, u: Usuario, conv: dict, c: Classificacao, texto: str, remoto: Any = None) -> None:

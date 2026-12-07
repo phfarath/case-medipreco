@@ -185,12 +185,15 @@ class RegistroOperacional:
                 conversa_id: str | None = None, workflow: str | None = None, modelo: str | None = None,
                 entrada: dict | None = None, resultado: dict | None = None, tokens_entrada: int = 0,
                 tokens_saida: int = 0, custo_usd: str = "0", erro: str | None = None) -> int:
+        # Bancos D4 têm colunas NOT NULL. A disponibilidade fica no JSON já existente.
+        if modelo and (tokens_entrada is None or tokens_saida is None):
+            resultado = {**(resultado or {}), "tokens_indisponiveis": True}
         cur = self.con.execute(
             "INSERT INTO agente_chamada (org_id, conversa_id, workflow, tipo, nome, metodo, modelo, entrada, resultado,"
             " tokens_entrada, tokens_saida, custo_usd, latencia_ms, ok, erro, criada_em)"
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (org, conversa_id, workflow, tipo, nome, metodo, modelo, _j(entrada or {}), _j(resultado or {}),
-             tokens_entrada, tokens_saida, custo_usd, round(latencia_ms, 3), int(ok), erro, agora.isoformat()))
+             tokens_entrada or 0, tokens_saida or 0, custo_usd or "", round(latencia_ms, 3), int(ok), erro, agora.isoformat()))
         return cur.lastrowid
 
     def trilha(self, org: str, cadeia: str, tipo: str, descricao: str, autor: str, agora: datetime,
@@ -232,15 +235,21 @@ class RegistroOperacional:
             d["falhas"] += 0 if r["ok"] else 1
             d["tokens_entrada"] += r["tokens_entrada"]
             d["tokens_saida"] += r["tokens_saida"]
-            d["custo_usd"] += float(r["custo_usd"])
+            d["custo_usd"] = (d["custo_usd"] + float(r["custo_usd"])
+                              if r["custo_usd"] and d["custo_usd"] is not None else None)
+            if json.loads(r["resultado"]).get("tokens_indisponiveis"):
+                d["tokens_incompletos"] = True
             d["latencias"].append(r["latencia_ms"])
         out = []
         for d in por.values():
             lat = sorted(d.pop("latencias"))
             d["latencia_p50_ms"] = lat[len(lat) // 2]
             d["latencia_p95_ms"] = lat[min(len(lat) - 1, int(0.95 * len(lat)))]
-            d["custo_usd"] = f"{d['custo_usd']:.6f}"
+            if d.pop("tokens_incompletos", False):
+                d["tokens_entrada"] = d["tokens_saida"] = None
+            if d["custo_usd"] is not None:
+                d["custo_usd"] = f"{d['custo_usd']:.6f}"
             out.append(d)
         return {"chamadas": len(rows), "por_tipo": sorted(out, key=lambda x: (x["tipo"], x["metodo"])),
-                "custo_total_usd": f"{sum(float(r['custo_usd']) for r in rows):.6f}",
+                "custo_total_usd": f"{sum(float(r['custo_usd']) for r in rows):.6f}" if all(r["custo_usd"] for r in rows) else None,
                 "llm_chamadas": sum(1 for r in rows if r["modelo"])}

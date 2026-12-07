@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import threading
 import time
 import uuid
@@ -28,7 +27,7 @@ from .turno import VERSAO_CONTRATO
 
 MODOS = ("local", "aws_agentcore")
 FERRAMENTAS_REMOTAS = {"previa", "status_lote", "explicar_contagem", "pendencias"}
-_COMPETENCIA = re.compile(r"^20\d\d-(0[1-9]|1[0-2])$")
+
 
 
 class AgentCoreIndisponivel(RuntimeError):
@@ -89,7 +88,7 @@ def validar_resposta(d: Any) -> dict:
     _exige(isinstance(c, dict), "classificacao")
     _exige(c.get("intencao") in INTENCOES, f"intenção {c.get('intencao')!r}")
     _exige(isinstance(c.get("confianca"), (int, float)) and 0 <= c["confianca"] <= 1, "confiança")
-    _exige(isinstance(c.get("metodo"), str) and len(c["metodo"]) <= 80, "método")
+    _exige(isinstance(c.get("metodo"), str) and len(c["metodo"]) <= 512, "método")
     _exige(isinstance(c.get("flags", {}), dict) and all(isinstance(v, bool) for v in c.get("flags", {}).values()),
            "flags")
     fs = d.get("ferramentas", [])
@@ -101,13 +100,13 @@ def validar_resposta(d: Any) -> dict:
     if r is not None:
         _exige(isinstance(r, dict) and r.get("chave") in ("explicacao", "previa_atual", "previa", "pendencias", "status_lote"), "rascunho: chave")
         _exige(isinstance(r.get("texto"), str) and 0 < len(r["texto"]) <= 4000, "rascunho: texto")
-        _exige(isinstance(r.get("metodo"), str) and len(r["metodo"]) <= 80, "rascunho: método")
+        _exige(isinstance(r.get("metodo"), str) and len(r["metodo"]) <= 512, "rascunho: método")
         _exige(isinstance(r.get("entrada", {}), dict), "rascunho: entrada")
     usos = d.get("llm", [])
     _exige(isinstance(usos, list) and len(usos) <= 6, "llm")
     for u in usos:
         _exige(isinstance(u, dict) and u.get("uso") in ("classificacao", "redacao"), "llm: uso")
-        _exige(isinstance(u.get("tokens_entrada", 0), int) and isinstance(u.get("tokens_saida", 0), int), "llm: tokens")
+        _exige(all(u.get(k) is None or type(u[k]) is int and u[k] >= 0 for k in ("tokens_entrada", "tokens_saida")), "llm: tokens")
     return d
 
 
@@ -120,17 +119,6 @@ def mesclar_classificacao(c: dict, texto: str) -> Classificacao:
     conf = float(c["confianca"])
     flags["ambigua"] = flags.get("ambigua", False) or conf < LIMIAR_CONFIANCA
     return _travas(Classificacao(c["intencao"], round(conf, 2), f"aws_agentcore:{c['metodo']}", flags))
-
-
-def entrada_w10_valida(entrada: dict, texto: str, numeros: list[int]) -> bool:
-    """O que o Runtime pode ter escolhido como entrada da ferramenta do W10. Só competência bem formada e uma
-    contagem que o RH realmente escreveu na mensagem; qualquer outra coisa é descartada e o W10 roda local."""
-    if set(entrada) - {"competencia", "contagem_cliente"}:
-        return False
-    comp, cli = entrada.get("competencia"), entrada.get("contagem_cliente")
-    if comp is not None and not (isinstance(comp, str) and _COMPETENCIA.match(comp)):
-        return False
-    return cli is None or (isinstance(cli, int) and not isinstance(cli, bool) and cli in numeros)
 
 
 # =====================================================================================================================

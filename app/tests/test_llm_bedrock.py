@@ -23,3 +23,19 @@ def test_cliente_bedrock_usa_o_id_configurado_e_registra_tokens(monkeypatch):
     monkeypatch.setenv("MEDIPRECO_LLM_PROVEDOR", "bedrock")
     monkeypatch.delenv("MEDIPRECO_BEDROCK_MODELO", raising=False)
     assert cliente_do_ambiente() is None                   # sem id de modelo, nenhum LLM: regras e templates
+
+
+def test_custo_bedrock_exige_tarifa_do_perfil_e_usage(monkeypatch):
+    from decimal import Decimal
+    cliente = ClienteBedrock("us.anthropic.claude-haiku-4-5-20251001-v1:0", cliente=ConverseFalso())
+    r = cliente.completar("s", "u")
+    assert r.modelo == cliente.modelo_bedrock and r.latencia_ms >= 0
+    monkeypatch.delenv("MEDIPRECO_BEDROCK_USD_MTOK_ENTRADA", raising=False)
+    assert r.custo_usd is None
+    # Tarifas fictícias para verificar a fórmula, não são preços de produção.
+    monkeypatch.setenv("MEDIPRECO_BEDROCK_USD_MTOK_ENTRADA", "2")
+    monkeypatch.setenv("MEDIPRECO_BEDROCK_USD_MTOK_SAIDA", "3")
+    assert r.custo_usd == Decimal("0.000230")
+    cliente._c.converse = lambda **kw: {"output": {"message": {"content": [{"text": "ok"}]}}}
+    sem_usage = cliente.completar("s", "u")
+    assert sem_usage.tokens_entrada is sem_usage.tokens_saida is sem_usage.custo_usd is None

@@ -400,3 +400,22 @@ def test_arquivo_e_bloqueio_da_quarentena(nuvem):
         assert trecho in d["conversa"]["mensagens"][-1]["texto"]
         assert d["conversa"]["status"] == "aguardando_cliente"
     assert gateway_falso_chamadas(nuvem) == ["status_lote", "pendencias"]
+
+
+def test_falha_de_classificacao_preserva_handoff_e_medidas_desconhecidas(nuvem):
+    class Indisponivel:
+        modelo_bedrock = "perfil-haiku-4-5"
+
+        def completar(self, *args, **kwargs):
+            raise TimeoutError()
+
+    nuvem.montar_runtime(Indisponivel())
+    op = entrar(nuvem.api, "op.ana")
+    rh = entrar(nuvem.api, "rh.bravo")
+    r = nuvem.api.post("/api/conversas", headers=escrita(rh), json={"texto": "oi"})
+    assert r.json()["conversa"]["status"] == "aguardando_operacao"
+    chamadas = nuvem.api.get("/api/studio/agente/chamadas", headers=op).json()
+    [falha] = [c for c in chamadas if c["modelo"] == "perfil-haiku-4-5"]
+    assert not falha["ok"] and falha["erro"] == "TimeoutError"
+    assert falha["tokens_entrada"] is falha["tokens_saida"] is falha["custo_usd"] is None
+    assert nuvem.api.get("/api/studio/agente/metricas", headers=op).json()["custo_total_usd"] is None

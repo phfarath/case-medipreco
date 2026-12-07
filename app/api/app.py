@@ -682,6 +682,9 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
         rs = [r for r in ag.r.todos("SELECT * FROM agente_chamada ORDER BY id DESC") if r["org_id"] in us[0].atende]
         for r in rs[:limite]:
             r["entrada"], r["resultado"] = json.loads(r["entrada"]), json.loads(r["resultado"])
+            if r["resultado"].get("tokens_indisponiveis"):
+                r["tokens_entrada"] = r["tokens_saida"] = None
+            r["custo_usd"] = r["custo_usd"] or None
         return rs[:limite]
 
     @app.post("/api/studio/agente/tick")

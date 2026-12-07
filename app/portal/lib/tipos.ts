@@ -405,14 +405,14 @@ export type MetricaTipo = {
   modelo: string | null;
   chamadas: number;
   falhas: number;
-  tokens_entrada: number;
-  tokens_saida: number;
-  custo_usd: Decimal;
+  tokens_entrada: number | null;
+  tokens_saida: number | null;
+  custo_usd: Decimal | null;
   latencia_p50_ms: number;
   latencia_p95_ms: number;
 };
 
-export type Metricas = { chamadas: number; por_tipo: MetricaTipo[]; custo_total_usd: Decimal; llm_chamadas: number };
+export type Metricas = { chamadas: number; por_tipo: MetricaTipo[]; custo_total_usd: Decimal | null; llm_chamadas: number };
 
 export type ChamadaAgente = {
   id: number;
@@ -425,9 +425,9 @@ export type ChamadaAgente = {
   modelo: string | null;
   entrada: Record<string, unknown>;
   resultado: Record<string, unknown> | null;
-  tokens_entrada: number;
-  tokens_saida: number;
-  custo_usd: Decimal;
+  tokens_entrada: number | null;
+  tokens_saida: number | null;
+  custo_usd: Decimal | null;
   latencia_ms: number;
   ok: number;
   erro: string | null;

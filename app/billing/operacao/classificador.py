@@ -185,7 +185,7 @@ def por_llm(texto: str, llm: ClienteLLM, modelo: str = MODELO_PEQUENO) -> Classi
             raise ValueError(intencao)
     except (ValueError, KeyError, json.JSONDecodeError):
         intencao, conf = "pedido_humano", 0.0              # resposta fora do formato: vai para pessoa
-    c = Classificacao(intencao, round(conf, 2), f"llm:{modelo}", sinais_de_risco(texto), resposta_llm=r)
+    c = Classificacao(intencao, round(conf, 2), f"llm:{r.modelo}", sinais_de_risco(texto), resposta_llm=r)
     c.flags["ambigua"] = conf < LIMIAR_CONFIANCA
     return _travas(c)
 
@@ -214,7 +214,12 @@ class Classificador:
                 c.fallback.append("jev indisponível")
         if self.llm is not None:
             t0 = time.perf_counter()
-            cl = por_llm(texto, self.llm)
+            try:
+                cl = por_llm(texto, self.llm)
+            except Exception as ex:
+                modelo = getattr(self.llm, "modelo_bedrock", MODELO_PEQUENO)
+                tentativas.append((f"llm:{modelo}", (time.perf_counter() - t0) * 1000, None, type(ex).__name__))
+                return c, tentativas
             tentativas.append((cl.metodo, (time.perf_counter() - t0) * 1000, cl, None))
             if cl.confianca >= LIMIAR_CONFIANCA:
                 return cl, tentativas

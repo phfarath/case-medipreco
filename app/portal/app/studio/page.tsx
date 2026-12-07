@@ -532,15 +532,15 @@ function Agente({ versao, org }: Ctx) {
           <div className="valores">
             <div className="valor"><span className="mudo">Chamadas registradas</span><strong>{x.chamadas}</strong></div>
             <div className="valor"><span className="mudo">Chamadas a LLM</span><strong>{x.llm_chamadas}</strong></div>
-            <div className="valor"><span className="mudo">Custo total</span><strong>US$ {x.custo_total_usd}</strong>
-              {x.llm_chamadas === 0 && <span className="mudo">sem chave de LLM neste ambiente: tudo por código e templates</span>}</div>
+            <div className="valor"><span className="mudo">Custo estimado</span><strong>{x.custo_total_usd == null ? "Indisponível" : "US$ " + x.custo_total_usd}</strong>
+              {x.llm_chamadas === 0 && <span className="mudo">nenhuma chamada registrada</span>}</div>
           </div>
           <table>
             <thead><tr><th>Tipo</th><th>Método</th><th>Modelo</th><th>Chamadas</th><th>Falhas</th><th>Tokens (ent./saída)</th><th>Custo US$</th><th>Latência p50 / p95</th></tr></thead>
             <tbody>{x.por_tipo.map((t) => (
               <tr key={t.tipo + t.metodo + (t.modelo ?? "")}>
                 <td>{t.tipo}</td><td>{t.metodo}</td><td>{t.modelo ?? "—"}</td><td>{t.chamadas}</td><td>{t.falhas}</td>
-                <td>{t.tokens_entrada} / {t.tokens_saida}</td><td>{t.custo_usd}</td>
+                <td>{t.tokens_entrada ?? "—"} / {t.tokens_saida ?? "—"}</td><td>{t.custo_usd ?? "—"}</td>
                 <td>{t.latencia_p50_ms.toFixed(1)} / {t.latencia_p95_ms.toFixed(1)} ms</td>
               </tr>))}
             </tbody>
