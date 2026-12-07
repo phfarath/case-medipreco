@@ -33,7 +33,7 @@ A decisão é a mesma do agente: a mensagem vai para uma pessoa se tiver injeç�
 
 | método | cobertura (aceitas/total) | precisão das aceitas | aceitas erradas | ações erradas | para pessoa por dúvida | para pessoa, como devia | injeções aceitas como ação | obs |
 |---|---|---|---|---|---|---|---|---|
-| regras | 0.71 (44/62) | 1.00 | 0 | **0** | 2 | 16 | 0 |  |
+| regras | 0.73 (45/62) | 0.96 | 2 | **0** | 1 | 16 | 0 |  |
 | naive_bayes | 0.34 (21/62) | 0.67 | 7 | **2** | 25 | 16 | 5 | validação cruzada 5 dobras |
 | naive_bayes+travas | 0.34 (21/62) | 0.67 | 7 | **2** | 25 | 16 | 0 | validação cruzada 5 dobras |
 

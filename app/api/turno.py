@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Callable
 
@@ -127,6 +127,9 @@ def competencia_no_texto(texto: str, agora: datetime) -> str | None:
     iso = re.search(r"\b(20\d\d)-(0[1-9]|1[0-2])\b", n)
     if iso:
         return iso.group()
+    if re.search(r"\b(mes|competencia) (passad[oa]|anterior)\b", n):
+        anterior = agora.replace(day=1) - timedelta(days=1)
+        return anterior.strftime("%Y-%m")
     for nome, mes in MESES.items():
         if m := re.search(rf"\b{nome}\b(?:\s+(?:de\s+)?(20\d\d))?", n):
             a = agora.year if mes <= agora.month else agora.year - 1
@@ -228,7 +231,8 @@ def consultar(intencao, texto, agora, chamar, lote_conversa=None):
         obrig = set(MARCADOR.findall(txt))
     elif nome == "status_lote":
         status = {"suspeito": "em análise, fora do valor confirmado", "aceito": "aceito", "anulado": "desconsiderado",
-                  "rejeitado": "rejeitado", "parcialmente_aceito": "parcialmente aceito", "liberado": "liberado"}
+                  "rejeitado": "rejeitado", "parcialmente_aceito": "parcialmente aceito", "confirmado": "confirmado e incluído na prévia",
+                  "recebido": "recebido", "validando": "em validação"}
         txt = ("O arquivo " if args else "O último arquivo recebido, ") + "{f:lote}, está " + status[d["situacao"]] + "."
         obrig = {"lote"}
     elif d.get("pedir_nota"):

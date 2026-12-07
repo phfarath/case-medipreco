@@ -123,6 +123,8 @@ def por_regras(texto: str) -> Classificacao:
             "consultar_arquivo": tem(r"\b(arquivo|lote|planilha|carga|envio)\b") and
                 tem(r"\b(status|situacao|andamento|recebid|receberam|processad|entrou|chegou|quarentena|analis)"),
         }
+        if tem(r"\b(nota|fatura)\b") and tem(r"\b(diferente|diverg|veio|emitida)"):
+            leituras["consultar_previa"] = False
         consultas = [k for k, encontrou in leituras.items() if encontrou]
         if len(consultas) == 1:
             pontos[consultas[0]] = 1.0
