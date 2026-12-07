@@ -384,6 +384,9 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
     @app.get("/api/ref/{ref:path}")
     def resolver(ref: str, limite: int = 50, deslocamento: int = 0, us=Depends(usuario)):
         out = _json(est.visao(us[0], us[1]).resolver(ref, min(max(limite, 1), 200), max(deslocamento, 0)))
+        if "R_corte" in out:
+            linha = next(l for l in est.conciliacao.linhas if l.ref == ref)
+            out["quantidades"] = est.quantidades_conciliadas(linha)
         return out if us[0].interno else _sem_internos(out)
 
     @app.get("/api/caminho/{ref:path}")

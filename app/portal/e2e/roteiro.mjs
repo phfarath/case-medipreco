@@ -188,6 +188,20 @@ try {
     if (larga) throw new Error("rolagem horizontal no celular");
   });
 
+  await passo("14. memória da Bravo mostra quantidades e permite auditar o cálculo no celular", async () => {
+    await op.setViewportSize({ width: 390, height: 844 });
+    await op.getByLabel("Empresa").selectOption({ label: "Bravo Tecnologia" });
+    await aba(op, "Conciliação");
+    await op.getByRole("button", { name: "NF-01187", exact: true }).click();
+    const memoria = op.locator(".memoria");
+    await memoria.getByText("499 titulares").waitFor();
+    await memoria.getByText("332 titulares").waitFor();
+    await memoria.getByText("Detalhes técnicos e referências").click();
+    await memoria.getByText("R_corte", { exact: true }).waitFor();
+    if (await op.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error("rolagem horizontal");
+    await foto(op, "bravo-memoria");
+  });
+
   if (errosConsole.length) throw new Error("erros no console:\n" + errosConsole.join("\n"));
   console.log(`ok: ${n} screenshots em ${SAIDA}`);
 } catch (e) {

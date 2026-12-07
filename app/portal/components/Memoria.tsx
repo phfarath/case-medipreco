@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, ApiErro, caminhoPath, PREFIXOS_REF, refPath, textoDoErro } from "@/lib/api";
+import { api, brl, conceito, ApiErro, caminhoPath, PREFIXOS_REF, refPath, textoDoErro } from "@/lib/api";
 import type { Json } from "@/lib/tipos";
 
 /** Navegador da memória de cálculo: cada referência no objeto vira link, com trilha de volta. */
@@ -15,9 +15,11 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
   useEffect(() => {
     setObj(null);
     setErro(null);
+    let ativa = true;
     api<Json>(modo === "caminho" ? caminhoPath(atual) : refPath(atual))
-      .then(setObj)
-      .catch((e) => setErro(e instanceof ApiErro && e.status === 404 ? "Referência não encontrada para a sua empresa." : textoDoErro(e)));
+      .then(dados => { if (ativa) setObj(dados); })
+      .catch((e) => ativa && setErro(e instanceof ApiErro && e.status === 404 ? "Referência não encontrada para a sua empresa." : textoDoErro(e)));
+    return () => { ativa = false; };
   }, [atual, modo]);
 
   const ir = (ref: string) => {
@@ -25,6 +27,9 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
     setTrilha((t) => [...t, ref]);
   };
 
+  const linha = obj && typeof obj === "object" && !Array.isArray(obj) && "R_corte" in obj ? obj : null;
+  const q = linha?.quantidades;
+  const componentes = linha?.componentes;
   return (
     <div className="painel memoria">
       <div className="linha-acoes">
@@ -44,7 +49,22 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
       </div>
       {erro && <p className="erro">{erro}</p>}
       {obj === null && !erro && <p className="mudo" role="status">Carregando…</p>}
-      {obj !== null && <Arvore v={obj} ir={ir} />}
+      {linha ? <>
+        <h3>{String(linha.nota).replace("nota:", "")} · {String(linha.competencia).split("-").reverse().join("/")}</h3>
+        <dl className="valores">
+          {q && typeof q === "object" && !Array.isArray(q) && <>
+            <div className="valor"><dt>Quantidade cobrada</dt><dd>{String(q.cobradas)} {String(q.unidade)}</dd></div>
+            <div className="valor"><dt>Quantidade no corte</dt><dd>{String(q.no_corte)} {String(q.unidade)}</dd></div>
+            {q.unitario != null && <div className="valor"><dt>Preço por unidade</dt><dd>{brl(String(q.unitario))}</dd></div>}
+          </>}
+          <div className="valor"><dt>Valor cobrado</dt><dd>{brl(String(linha.cobrado))}</dd></div>
+          <div className="valor"><dt>Valor no corte</dt><dd>{brl(String(linha.R_corte))}</dd></div>
+        </dl>
+        {componentes && typeof componentes === "object" && !Array.isArray(componentes) &&
+          Object.entries({...componentes, na_emissao: linha.total_emissao, na_extracao: linha.total_hoje}).map(([k, v]) =>
+            <p key={k}>{conceito(k)} · {brl(Math.abs(Number(v)))} {Number(v) < 0 ? "a mais na nota" : Number(v) > 0 ? "a menos na nota" : ""}</p>)}
+        <details><summary>Detalhes técnicos e referências</summary><Arvore v={linha} ir={ir} /></details>
+      </> : obj !== null && <Arvore v={obj} ir={ir} />}
     </div>
   );
 }

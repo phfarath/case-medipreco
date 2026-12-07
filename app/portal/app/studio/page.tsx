@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Conversas, Trilha } from "@/components/Conversas";
+import { conceito } from "@/lib/api";
 import { Memoria } from "@/components/Memoria";
 import {
   Botao, Erro, Estado, LegendaNaturezas, Modal, ModalTexto, Selo, SeloStatus, useAcao, useCarga,
@@ -419,7 +420,7 @@ function Conciliacao({ org, versao, mudou, abrir, papel }: Ctx) {
               <td>{d.linha}</td><td>{brl(d.cobrado)}</td><td>{brl(d.valor_pela_regra_hoje)}</td>
               <td>{d.componentes.filter((c) => Number(c.valor) !== 0).map((c) => (
                 <div key={c.ref} className="linha-acoes">
-                  <button className="link" onClick={() => abrir(c.ref)}>{c.nome}</button> {brl(c.valor)}
+                  <button className="link" onClick={() => abrir(c.ref)}>{conceito(c.nome)}</button> {brl(c.valor)}
                   {papel("operacao") && (
                     <Botao rodando={a.rodando} onClick={async () => { const r = await a.rodar(() => api<Ajuste>("/api/studio/ajustes/conciliacao",
                       { body: { nota_id: d.nota_id, chave: d.linha, componente: c.nome } })); if (r) mudou(); }}>Propor ajuste</Botao>

@@ -87,3 +87,9 @@ ol.trilha-tempo li::before { content: ""; position: absolute; left: -6px; top: 1
 .barra { height: 8px; background: var(--acento); border-radius: 4px; }
 .barra.alt { background: var(--aviso); }
 .selo-ia { color: var(--aviso); font-weight: 600; } .selo-codigo { color: var(--ok); }
+
+.duas-colunas > *, .balao { min-width: 0; }
+.fontes { overflow-x: auto; white-space: normal; }
+.memoria, .fontes td, .fontes summary, .memoria .link { overflow-wrap: anywhere; }
+.memoria dd { margin-inline-start: 0; }
+@media (max-width: 600px) { .balao { max-width: 100%; } }

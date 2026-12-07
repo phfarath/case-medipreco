@@ -314,7 +314,7 @@ export type MensagemOperacao = MensagemCliente & {
   intencao: string | null;
   confianca: number | null;
   flags: Partial<Record<"injecao" | "dado_saude" | "ambigua", boolean>>;
-  dados: { afirmacoes?: Afirmacao[]; ferramentas?: string[]; redacao?: string; metodo?: string } | null;
+  dados: { afirmacoes?: Afirmacao[]; ferramentas?: string[]; redacao?: string; motivo_redacao?: string; metodo?: string } | null;
   redigida: number;
 };
 
