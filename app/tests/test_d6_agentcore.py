@@ -364,6 +364,7 @@ def test_gateway_le_sse_e_erros_mcp():
 
 @pytest.mark.parametrize(("usuario", "pergunta", "nome", "trechos"), [
     ("bravo", "Qual é a prévia da minha próxima fatura?", "previa", ["valor confirmado"]),
+    ("bravo", "Qual a prévia de dezembro de 2026?", "previa", ["dezembro de 2026", "valor confirmado", "titulares"]),
     ("delta", "Qual a estimativa da mensalidade?", "previa", ["48.760,00"]),
     ("bravo", "Quais pendências estão bloqueando meu fechamento?", "pendencias", ["livre"]),
     ("delta", "O que falta para fechar?", "pendencias", ["livre"]),
@@ -375,6 +376,10 @@ def test_gateway_le_sse_e_erros_mcp():
     ("bravo", "Detalhe a fatura de 2026-09", "explicar_contagem", ["NF-01187", "2.505,00"]),
     ("aurora", "Consulte NF-01187", "explicar_contagem", ["Não encontrei essa nota"]),
     ("bravo", "Qual o valor da nota de setembro de 2024?", "explicar_contagem", ["Não encontrei essa nota"]),
+    ("cedro", "Qual o valor da NF-01222?", "explicar_contagem", ["NF-01222", "3.448,00"]),
+    ("cedro", "Qual o valor da nota de agosto de 2026?", "explicar_contagem", ["mais de uma nota"]),
+    ("bravo", "Explique NF-01187 de 10/2026", "explicar_contagem", ["Não encontrei essa nota"]),
+    ("faro", "Qual o valor da NF-01215?", "explicar_contagem", ["NF-01215", "2.926,00"]),
     ("delta", "Qual o valor da NF-01257?", "explicar_contagem", ["NF-01257", "4.941 vidas"]),
 ])
 def test_leituras_locais_e_remotas(nuvem, usuario, pergunta, nome, trechos):

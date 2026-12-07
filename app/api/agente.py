@@ -34,7 +34,6 @@ from .auth import Usuario
 from .servicos import Estado, prazo
 from .turno import (CONSULTAS, FerramentaNaoEncontrada, consultar, saida_json, SISTEMA_REDATOR, VERSAO_CONTRATO, TEMPLATES_FIXOS, numeros_no_texto, tpl_explicacao,  # noqa: F401  reexportados
                     tpl_lote_suspeito)
-from .turno import competencia_no_texto as _competencia_no_texto
 
 AGENTE = "agente"
 SLA_RESPOSTA = timedelta(hours=24)
@@ -88,9 +87,11 @@ class Ferramentas:
                  "hipoteses": sorted(n for n, p in c.params.items() if p.status == "hipotese")}
             sfx = f"_{i}" if i else ""
             fonte = f"previa:{c.contrato_id}/{comp}@{agora.isoformat()}"
+            unidade = calc.linhas[0].base_calculo
+            conceito_qtd = {"titulares": "titulares_confirmados", "vidas-dia": "vidas_dia_confirmadas"}.get(unidade, "vidas_confirmadas")
             fatos.update({f"comp{sfx}": self._fato(org, f"comp{sfx}", "competencia", comp, "competencia", fonte, comp),
                           f"total{sfx}": self._fato(org, f"total{sfx}", "total_confirmado", calc.total, "reais", fonte, comp),
-                          f"vidas{sfx}": self._fato(org, f"vidas{sfx}", "vidas_confirmadas", d["quantidade"], "vidas", fonte, comp),
+                          f"vidas{sfx}": self._fato(org, f"vidas{sfx}", conceito_qtd, d["quantidade"], unidade, fonte, comp),
                           f"janela{sfx}": self._fato(org, f"janela{sfx}", "janela_fechamento", j.abre_em.date().isoformat(),
                                                      "data", f"janela:{c.contrato_id}/{comp}", comp),
                           f"bloqueios{sfx}": self._fato(org, f"bloqueios{sfx}", "pendencias_bloqueantes", d["bloqueios"],
@@ -247,19 +248,22 @@ class Ferramentas:
         ref = f"nota:{nota_id}"
         fatos = {}
 
-        def fato(chave, conceito, valor, unidade):
-            fatos[chave] = self._fato(org, chave, conceito, valor, unidade, ref, competencia)
+        # Referências agregadas da conciliação. A chave de rateio por CNPJ fica só na API.
+        memoria = linhas[0].ref if len(linhas) == 1 and linhas[0].nota.chave == "nota" else ref
+
+        def fato(chave, conceito, valor, unidade, fonte=None):
+            fatos[chave] = self._fato(org, chave, conceito, valor, unidade, fonte or ref, competencia)
 
         fato("nota", "nota", nota_id, "texto")
         fato("comp", "competencia", competencia, "competencia")
         for chave, atributo in (("valor_cobrado", "C"), ("valor_corte", "R_corte"), ("processo", "P"),
                                 ("emissao", "R_emis"), ("valor_hoje", "R_hoje")):
             conceito = "valor_pela_regra_hoje" if chave == "valor_hoje" else chave
-            fato(chave, conceito, sum(getattr(l, atributo) for l in linhas), "reais")
+            fato(chave, conceito, sum(getattr(l, atributo) for l in linhas), "reais", ref if atributo == "C" else memoria)
         relacoes = []
         for chave, base in (("execucao", "processo"), ("na_emissao", "emissao"), ("na_extracao", "valor_hoje")):
             # Perspectiva do RH: positivo = foi cobrado a mais.
-            fato(chave, "diferenca_valor", fatos["valor_cobrado"].valor - fatos[base].valor, "reais")
+            fato(chave, "diferenca_valor", fatos["valor_cobrado"].valor - fatos[base].valor, "reais", memoria)
             relacoes.append(Relacao(chave, chave, (("valor_cobrado", 1), (base, -1))))
         # Só comparamos quantidades da mensalidade na mesma unidade. Ajustes já entram nos totais.
         if len(linhas) == 1:
@@ -267,7 +271,7 @@ class Ferramentas:
             if q:
                 unidade = q["unidade"]
                 fato("cobradas", "titulares_cobrados" if unidade == "titulares" else "vidas_cobradas", q["cobradas"], unidade)
-                fato("no_corte", unidade + "_no_corte", q["no_corte"], unidade)
+                fato("no_corte", unidade + "_no_corte", q["no_corte"], unidade, linhas[0].calculos["corte"])
                 if q["unitario"] is not None:
                     fato("unitario", "preco_unitario", q["unitario"], "reais")
         return Saida({"historica": True, "competencia": competencia, "ref_nota": ref}, fatos, tuple(relacoes))

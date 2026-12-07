@@ -193,7 +193,12 @@ def consultar(intencao, texto, agora, chamar, lote_conversa=None):
     args = {}
     comp = competencia_no_texto(texto, agora)
     nota = re.search(r"\bnf[ -]?(\d+)\b", texto, re.I)
-    if nome == "previa" and (comp or nota):
+    previa = None
+    if nome == "previa" and comp and not nota:
+        previa = chamar("previa", {})
+        if previa["dados"]["contratos"][0]["competencia"] != comp:
+            nome = "explicar_contagem"
+    if nome == "previa" and nota:
         nome = "explicar_contagem"
     if nome == "explicar_contagem":
         if nota:
@@ -206,7 +211,7 @@ def consultar(intencao, texto, agora, chamar, lote_conversa=None):
         if lid:
             args["lote_id"] = lid
     try:
-        s = chamar(nome, args)
+        s = previa if nome == "previa" and previa is not None else chamar(nome, args)
     except FerramentaNaoEncontrada:
         txt = ("Não encontrei essa nota na sua empresa. Confira o número e a competência." if nome == "explicar_contagem"
                else "Não encontrei arquivo para essa consulta na sua empresa.")
@@ -240,7 +245,7 @@ def consultar(intencao, texto, agora, chamar, lote_conversa=None):
     elif d.get("historica"):
         txt = "Nota {f:nota}, de {f:comp}. Valor cobrado: {f:valor_cobrado}. Apuração no corte: {f:valor_corte}."
         if "no_corte" in fatos:
-            txt += " Quantidade na mensalidade: {f:cobradas}. Quantidade no corte: {f:no_corte}."
+            txt += " A mensalidade incluiu {f:cobradas}. No corte do contrato eram {f:no_corte}."
             if "unitario" in fatos:
                 txt += " Preço por unidade: {f:unitario}."
         for k, rotulo in (("execucao", "Erro de execução"), ("na_emissao", "Saldo na emissão"),
@@ -248,6 +253,8 @@ def consultar(intencao, texto, agora, chamar, lote_conversa=None):
             valor = fatos[k].valor
             txt += " " + rotulo + ": {f:" + k + "}" + (" (a mais na nota)." if valor > 0 else
                                                         " (a menos na nota)." if valor < 0 else ".")
+        if fatos["execucao"].valor != 0:
+            txt += " O erro de execução compara a nota com a reprodução da contagem original. Os outros saldos incorporam as informações disponíveis em cada data."
         obrig = set(MARCADOR.findall(txt))
     else:
         txt, obrig = tpl_explicacao(d, fatos)

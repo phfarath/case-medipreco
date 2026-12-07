@@ -83,6 +83,7 @@ const conceitos: Record<string, string> = {
   fracao_retroativa: "Movimentações retroativas", janela_fechamento: "Abertura do fechamento", contagem_em: "Data da contagem",
   valor_pela_regra_hoje: "Valor com os dados da extração", diferenca_valor: "Diferença de valor", total_projecao: "Valor projetado",
   pendencias_bloqueantes: "Pendências que impedem o fechamento", corte: "Data do corte", clausula: "Cláusula do contrato",
+  titulares_confirmados: "Titulares confirmados", vidas_dia_confirmadas: "Vidas-dia confirmadas",
   titulares_cobrados: "Titulares cobrados", titulares_no_corte: "Titulares no corte", vidas_no_corte: "Vidas no corte",
   valor_corte: "Mensalidade no corte", preco_unitario: "Preço por unidade", lote: "Arquivo",
   E_exec: "Erro de execução", D_metodo: "Diferença de método", D_janela: "Mudança entre corte e emissão",
@@ -98,9 +99,9 @@ export function valorDoFato(valor: string, unidade: string) {
   if (unidade === "datahora") return dataHora(valor);
   if (unidade === "competencia") return valor.split("-").reverse().join("/");
   if (unidade === "percentual") return Number(valor).toLocaleString("pt-BR", { style: "percent" });
-  if (["quantidade", "vidas", "eventos", "titulares"].includes(unidade)) {
+  if (["quantidade", "vidas", "eventos", "titulares", "vidas-dia"].includes(unidade)) {
     const n = Number(valor).toLocaleString("pt-BR");
-    return unidade === "quantidade" ? n : n + " " + (Number(valor) === 1 ? { titulares: "titular", vidas: "vida", eventos: "evento" }[unidade] : unidade);
+    return unidade === "quantidade" ? n : n + " " + (Number(valor) === 1 ? { "vidas-dia": "vida-dia", titulares: "titular", vidas: "vida", eventos: "evento" }[unidade] : unidade);
   }
   return valor;
 }
