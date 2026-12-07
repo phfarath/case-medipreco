@@ -1,0 +1,72 @@
+.portal-estrutura { display: grid; grid-template-columns: clamp(208px, 17.4vw, 288px) minmax(0, 1fr); min-height: 100dvh; }
+.portal-salto { position: fixed; top: 8px; left: 8px; transform: translateY(-180%); z-index: 9; padding: .6rem 1rem; background: white; border-radius: 6px; }
+.portal-salto:focus { transform: none; }
+.portal-lateral {
+  position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; padding: clamp(20px, 2.2vw, 36px) clamp(12px, 1.25vw, 22px);
+  color: white; background: #082e48 url("/ondas.webp") center bottom / 100% auto no-repeat;
+}
+.portal-lateral-topo { display: flex; justify-content: space-between; align-items: center; padding: 0 clamp(6px, .62vw, 12px); }
+.portal-lateral-topo .marca-medipreco { display: block; width: min(100%, 185px); height: auto; }
+.portal-lateral .portal-navegar { display: none; }
+.portal-nav { display: grid; gap: 5px; margin-top: clamp(32px, 5vh, 56px); }
+.portal-nav button, .portal-lateral .portal-navegar {
+  color: #f7fafb; background: transparent; border: 0; box-shadow: none;
+}
+.portal-nav button { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; padding: 11px 14px; text-align: left; line-height: 1.3; border-radius: 10px; font-weight: 600; }
+.portal-nav button svg { flex: none; }
+.portal-nav button:hover { background: #16455a; }
+.portal-nav button[aria-current] { background: #00796f; }
+.portal-estrutura :focus-visible, .entrada :focus-visible { outline: 3px solid #128fa0; outline-offset: 3px; }
+.portal-lateral :focus-visible { outline-color: #77e7dc; }
+main.portal-principal { width: 100%; min-width: 0; max-width: 1740px; margin: 0 auto; padding: clamp(18px, 2vw, 34px) clamp(15px, 2.1vw, 38px) 40px; }
+.portal-cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: clamp(21px, 2.4vw, 36px); }
+.portal-heading { min-width: 0; }
+.portal-heading h1 { font-size: clamp(1.5rem, 2.32vw, 2.48rem); line-height: 1.13; font-weight: 740; letter-spacing: -.039em; margin: 0; color: #09243c; }
+.portal-heading em { font-style: normal; color: #00796e; }
+.portal-heading p { margin: 7px 0 0; color: #516175; font-size: clamp(.94rem, 1.14vw, 1.18rem); line-height: 1.4; }
+.portal-ferramentas { display: flex; gap: .75rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: -.5rem 0 1rem; }
+.portal-ferramentas select { max-width: 100%; }
+.portal-perfil { flex: none; position: relative; }
+.perfil-gatilho { display: flex; align-items: center; gap: 9px; padding: 3px 7px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; text-align: left; }
+.perfil-gatilho:hover, .perfil-gatilho[aria-expanded="true"] { background: #e9f3f2; }
+.perfil-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 100%; color: #006860; background: #d9f4e9; font-size: .99rem; font-weight: 750; }
+.perfil-descricao { display: flex; flex-direction: column; gap: 1px; max-width: 168px; color: #132d43; line-height: 1.26; }
+.perfil-descricao strong { font-size: .84rem; }
+.perfil-descricao small { font-size: .74rem; color: #556679; }
+.perfil-painel {
+  position: absolute; z-index: 8; top: calc(100% + 9px); right: 0; width: min(325px, calc(100vw - 28px));
+  background: #fff; color: #18384b; border: 1px solid #d5e2e5; border-radius: 14px;
+  box-shadow: 0 12px 42px #0c334023; padding: 14px; animation: perfil-abrir .17s ease-out;
+}
+.perfil-painel h2 { margin: 0 5px 10px; font-size: 1rem; }
+.perfil-contas { max-height: min(48dvh, 365px); overflow-y: auto; overscroll-behavior: contain; }
+.perfil-grupo { margin-bottom: 12px; }
+.perfil-grupo p { margin: 5px 6px; color: #57707a; font-size: .78rem; font-weight: 650; }
+.perfil-grupo button, .perfil-sair { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; border-radius: 7px; background: transparent; box-shadow: none; padding: 8px 9px; font-size: .89rem; text-align: left; }
+.perfil-grupo button:hover, .perfil-sair:hover { background: #f0f5f6; }
+.perfil-grupo button[aria-current] { color: #00665c; background: #e5f5f0; opacity: 1; }
+.perfil-painel button:focus-visible { outline-offset: -3px; }
+.perfil-sair { margin-top: 6px; padding-top: 10px; justify-content: flex-start; gap: 8px; border-top: 1px solid #deeaed; border-radius: 0; }
+@keyframes perfil-abrir { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 1080px) {
+  .perfil-descricao { display: none; }
+}
+@media (max-width: 760px) {
+  .portal-estrutura { display: block; }
+  .portal-lateral { height: auto; position: relative; z-index: 3; padding: 10px 14px; background-image: none; }
+  .portal-lateral-topo { padding: 0; }
+  .portal-lateral-topo .marca-medipreco { width: 134px; }
+  .portal-lateral .portal-navegar { display: grid; place-items: center; height: 42px; width: 42px; padding: 0; }
+  .portal-nav { display: none; margin-top: 8px; }
+  .portal-nav.aberta { display: grid; animation: perfil-abrir .15s ease-out; }
+  .portal-nav button { min-height: 42px; }
+  main.portal-principal { padding: 18px 14px 34px; }
+  .portal-cabecalho { gap: 8px; margin-bottom: 20px; }
+  .portal-ferramentas { justify-content: flex-start; margin-top: 0; }
+  .perfil-gatilho { padding-inline: 3px; gap: 3px; }
+  .perfil-avatar { width: 33px; height: 33px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .perfil-painel, .portal-nav.aberta { animation: none; }
+}
