@@ -1528,3 +1528,11 @@ O prompt veio com quatro referências visuais, nesta ordem: RH Delta, financeiro
 **Falhas encontradas durante a verificação.** Ao consultar várias empresas no navegador enquanto Ana e Bia operavam, uma janela de fechamento retornou HTTP 500 por reuso de statements SQLite, e uma leitura da memória coincidiu com a inclusão de um cálculo no índice. A correção desativa o cache de statements nas duas conexões compartilhadas, sincroniza a primeira montagem da conciliação histórica e lê uma cópia estável dos cálculos ao montar a memória. Os valores e as regras financeiras são os mesmos. A conferência em 390 px também revelou que o cabeçalho acessível da coluna de ações ultrapassava a área de rolagem da tabela. A tabela passou a conter esse cabeçalho na própria área de rolagem.
 
 **Evidências locais.** A suíte Python passou com 936 testes e um aviso de depreciação do TestClient do Starlette. D1 e D2 reproduziram as saídas financeiras versionadas. O build de produção do Next.js gerou as três rotas. No Chromium, os 16 passos produziram 21 capturas e zero erros no console. O teste enviou as 600 linhas da Delta, conferiu R$ 48.760,00 de apurado e R$ 49.284,00 de projeção, aprovou com Ana e Bia e conferiu a retirada da projeção. Passaram também a explicação da Aurora, o simulador de faixas, a contestação da NF-01187 até a consulta do registro e a carteira parcial do Caio no celular. Em outra sessão simultânea, as 15 contas do cadastro abriram seus painéis sem erros de rede ou JavaScript. RH Delta, financeiro Bravo e operação Ana couberam em 390, 768 e 1440 px.
+
+## Prompt 16 do PH, na íntegra
+
+```text
+Pode fazer o commit e o push das alterações, railway deploya sozinho isso
+```
+
+O PH autorizou o push da revisão do portal para `feat/d6-agentcore`, branch acompanhada pelo deploy automático do Railway. Antes do envio, o GitHub apontava para `30586d9` e o checkout local tinha dez commits prontos, até `07a5175`. O commit deste registro acompanha a mesma entrega.
