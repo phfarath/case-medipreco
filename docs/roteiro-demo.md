@@ -4,10 +4,11 @@ Uma história para os quatro públicos. Cada bloco diz quem entra, o que clicar,
 
 ## Preparação (5 minutos antes)
 
+Em uma máquina nova, conclua o [passo 1 do guia local](execucao-local.md#1-preparar-a-máquina) e mantenha a venv ativa. Execute o bloco abaixo a partir da raiz do repositório.
+
 ```bash
 cd app
 export MEDIPRECO_DADOS="$(mktemp -d)"                    # sessão local nova, preserva as anteriores
-(cd portal && npm run build)
 python -c "print('pessoa_id,tipo_pessoa,titular_id,cnpj,tipo_evento,plano,data_informada'); [print(f'PD-{i:04d},titular,,60.184.533/0001-10,entrada,Padrão,2025-03-10') for i in range(600)]" > /tmp/carga-delta-600.csv
 MEDIPRECO_AGENDADOR_SEGUNDOS=10 uvicorn api.app:app      # http://127.0.0.1:8000
 ```

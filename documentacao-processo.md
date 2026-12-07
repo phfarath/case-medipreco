@@ -1488,3 +1488,18 @@ Base examinada: `phfarath/case-medipreco`, branch `feat/d6-agentcore`, commit `c
 ## Onde a IA ajudou e onde o código decidiu
 
 O Codex rastreou os fluxos, implementou as alterações e executou as verificações. Seleção das leituras, escopo do cliente, apuração dos valores, validação do texto e aprovação continuam em código. A confirmação de contrato, as credenciais da conta, a preservação da base publicada e a janela de publicação permanecem com o PH.
+
+# Replicação interna — execução e testes locais (07/12/2026)
+
+## Prompt 14 do PH, na íntegra
+
+```text
+agora esta tudo certo, testei aqui e realmente implementamos corretamente e esta funcional no deploy tambem, agora vamos fazer um trabalho de mapeamento da UI/UX e remodelação, estou preparando algumas imagens para referencia entao aguarde elas chegarem aqui, te aviso
+Para agora, preciso de organização da documentacao de como rodar e testar localmente, para conseguirem replicar internamente depois, só isso por agora
+```
+
+O PH confirmou o funcionamento da revisão anterior no deploy. Nesta etapa, a entrega é o [guia de execução e testes locais](docs/execucao-local.md). Os READMEs da raiz e de `app/` e o roteiro da demo apontam para a mesma preparação. O mapeamento da interface aguarda as referências do PH.
+
+**Decisão.** Partir do clone da branch da entrega e usar o mesmo Python e Node do CI. Separar a sessão manual da sessão E2E: o roteiro de navegador altera o lote da Delta e verifica uma execução do agendador em até 15 segundos. Por isso ele recebe uma base nova e um intervalo de 5 segundos. Para reiniciar uma demo, o guia cria outra pasta de estado, preservando os dois SQLite da sessão anterior.
+
+**Verificação local.** Clone novo de `30586d9`, Python 3.12.14, Node 22.23.5 e npm 10.9.11. Instalação em venv, build do portal, saúde da API e página inicial passaram. Como RH Bravo, a consulta à NF-01187 pela API devolveu 499 titulares na nota, 332 no corte e R$ 2.505,00 de erro de execução. A suíte Python passou com 933 testes e um aviso de depreciação do TestClient. D1 e D2 regeneraram as saídas financeiras com a conferência OK e sem diferenças em `saidas/`. No Chromium, os 14 passos passaram com 17 capturas e zero erros de console.

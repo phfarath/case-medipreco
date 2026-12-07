@@ -14,7 +14,7 @@ Demo publicada com FastAPI e Next.js no Railway e infraestrutura agêntica na AW
 |---|---|
 | A proposta, para os quatro públicos (financeiro, RH do cliente, comercial, CS) | [`docs/apresentacao.md`](docs/apresentacao.md) |
 | O roteiro da demonstração | [`docs/roteiro-demo.md`](docs/roteiro-demo.md) |
-| Rodar o projeto | a seção abaixo |
+| Rodar e testar o projeto localmente | [Instalação, demo, suíte financeira e testes no navegador](docs/execucao-local.md) |
 | As decisões e o que deixamos de fora | [`docs/decisoes-e-tradeoffs.md`](docs/decisoes-e-tradeoffs.md) |
 | Limitações do MVP e o caminho até produção | [`docs/limitacoes-e-roadmap.md`](docs/limitacoes-e-roadmap.md) |
 | Como a IA foi usada no processo, e onde ela está (e não está) na solução | [`docs/processo-com-ia.md`](docs/processo-com-ia.md) |
@@ -22,27 +22,11 @@ Demo publicada com FastAPI e Next.js no Railway e infraestrutura agêntica na AW
 | D6: o agente no Amazon Bedrock AgentCore e o deploy híbrido Railway/AWS (passo a passo, custos, teardown) | [`infra/README.md`](infra/README.md) e [`docs/proposta-d6-agentcore.md`](docs/proposta-d6-agentcore.md) |
 | O diário completo, com os prompts na íntegra | [`documentacao-processo.md`](documentacao-processo.md) |
 
-## Rodar
+## Execução local
 
-Precisa de Python 3.12+ e Node 22. Nenhuma chave de API é necessária.
+Para a primeira execução, siga o [guia de execução e testes locais](docs/execucao-local.md). Ele parte de um clone da branch da entrega e termina com a conferência da NF-01187 no portal e dos fluxos automatizados no Chromium.
 
-```bash
-cd app
-pip install -r requirements.txt
-python -m pytest -q                         # suíte financeira, API e contrato do agente
-(cd portal && npm ci && npm run build)       # portal estático em portal/out
-uvicorn api.app:app                          # http://127.0.0.1:8000
-```
-
-Abra http://127.0.0.1:8000 e escolha um usuário de demonstração (`rh.delta`, `rh.aurora`, `op.ana`, `aprov.bia`...). O estado fica em `app/dados/workspace/`; apague a pasta para começar do zero.
-
-Outros comandos, de dentro de `app/`:
-
-```bash
-python rodar_d1.py && python rodar_d2.py    # refaz as saídas do motor e da conciliação (o D2 sai com erro se divergir dos scripts)
-python -m bench.rodar_bench                 # benchmark de intenção: regras e Naive Bayes (LLM e Jev não medidos)
-python -m api.agendador --uma-vez           # roda o relógio do agente uma vez (para cron)
-```
+### Variáveis de ambiente
 
 | Variável | Para quê | Padrão |
 |---|---|---|

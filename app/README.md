@@ -1,15 +1,6 @@
 # Billing Medipreço: base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API, portal e agente operacional
 
-Protótipo do plano do `refinamento-v2.md` (seção 10). Para rodar, veja o `README.md` da raiz; aqui está o mapa do código. Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Regras e valores são código; o agente (D4) só lê por ferramentas e prepara propostas que pessoas aprovam. Funciona sem chave de LLM.
-
-```bash
-cd app
-pip install -r requirements.txt
-python3 -m pytest -q        # suíte financeira, API e contrato do agente
-python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
-python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
-python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
-```
+Protótipo do plano do `refinamento-v2.md` (seção 10). Este documento descreve o código e as rotas. Para instalar as dependências, abrir a demo e reproduzir os testes, siga o [guia de execução local](../docs/execucao-local.md).
 
 ## O que tem aqui
 
@@ -75,13 +66,6 @@ Uma referência de outra organização dá `RefDesconhecida`, igual a uma que n�
 
 ## API e portal (D3)
 
-```bash
-cd app/portal && npm ci && npm run build && cd ..   # opcional: gera portal/out, servido em /
-uvicorn api.app:app                                 # http://127.0.0.1:8000 (MEDIPRECO_AMBIENTE=dev por padrão)
-```
-
-Sem o build, a API funciona sozinha (documentação em `/docs`). O estado do workspace fica em `dados/workspace/` (fora do git).
-
 Usuários de demonstração (login só fora de produção): `rh.aurora`, `fin.aurora` e o mesmo para `bravo`, `cedro`, `delta`, `estrela`, `faro`; `op.ana` (operação, todas as empresas), `op.caio` (operação, só Aurora e Bravo), `aprov.bia` (aprovação).
 
 Jornada do RH: entrar como `rh.aurora`, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em Início. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
@@ -119,15 +103,7 @@ Quem chama o relógio do agente (`api/agendador.py`): uma tarefa dentro da API a
 
 Demonstração da Delta: `rh.delta` envia um arquivo de 600 entradas novas com datas antigas; o lote vai para quarentena e a prévia mostra o apurado e a projeção separados; o agente escreve em Conversas; o RH responde que mandou errado; `op.ana` pede a aprovação em Operações; `aprov.bia` aprova; a prévia é recalculada e "Ver o que aconteceu" mostra o rastro. Demonstração da Aurora: `rh.aurora` abre uma conversa perguntando por que a nota de outubro veio com 737 vidas se tem 718.
 
-### Teste no navegador
-
-`portal/e2e/roteiro.mjs` percorre os fluxos da Delta e da Aurora, o Studio, o simulador, o fechamento, o agendador e o celular (14 passos), conferindo texto na tela e tirando capturas. Roda no GitHub Actions a cada push (artefato `evidencias-ci`). Numa máquina com acesso:
-
-```bash
-cd app/portal && npm ci && npm run build && cd ..
-MEDIPRECO_DADOS=$(mktemp -d) MEDIPRECO_AMBIENTE=dev uvicorn api.app:app --port 8000 &
-cd portal/e2e && npm ci && npx playwright install chromium && node roteiro.mjs   # capturas em portal/e2e/screenshots/
-```
+O [guia de execução local](../docs/execucao-local.md#4-reproduzir-os-fluxos-no-chromium) explica como executar o roteiro E2E com uma base limpa e onde encontrar os resultados.
 
 ## AgentCore (D6)
 
