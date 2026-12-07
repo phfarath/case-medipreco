@@ -26,7 +26,7 @@ COPY app/contratos/ contratos/
 COPY app/dados/anulacoes.yaml dados/anulacoes.yaml
 COPY --from=portal /portal/out portal/out
 
-RUN useradd --uid 10001 --no-create-home api && mkdir -p /tmp/medipreco && chown api /tmp/medipreco
+RUN chmod -R a+rX /srv && useradd --uid 10001 --no-create-home api && mkdir -p /tmp/medipreco && chown api /tmp/medipreco
 USER api
 EXPOSE 8000
 CMD ["uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]

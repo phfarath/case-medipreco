@@ -16,7 +16,7 @@ COPY billing/operacao/__init__.py billing/operacao/classificador.py billing/oper
 COPY api/__init__.py api/turno.py api/
 COPY agentcore/__init__.py agentcore/servidor.py agentcore/gateway.py agentcore/
 
-RUN useradd --uid 10001 --no-create-home turno
+RUN chmod -R a+rX /srv && useradd --uid 10001 --no-create-home turno
 USER turno
 EXPOSE 8080
 CMD ["uvicorn", "agentcore.servidor:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
