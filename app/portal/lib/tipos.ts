@@ -30,7 +30,7 @@ export type Prazo = {
   fonte: string;
 };
 
-export type LinhaPrevia = { ref: string; item: string; quantidade: string; valor: Decimal; definitiva: boolean };
+export type LinhaPrevia = { ref: string; item: string; base_calculo: string; quantidade: string; valor: Decimal; definitiva: boolean };
 
 export type Hipotese = {
   parametro: string;
@@ -81,7 +81,7 @@ export type Previa = {
     definitivo: boolean;
     linhas: LinhaPrevia[];
   };
-  fechamento: Fechamento | null;
+  fechamento: Pick<Fechamento, "id" | "total"> | null;
   projecao_com_quarentena: {
     total: Decimal;
     diferenca: Decimal;
@@ -157,6 +157,8 @@ export type NotaLinha = {
   nota_id: string;
   competencia: string;
   data_emissao: string;
+  tomador: string;
+  base_calculo: string;
   item: string;
   quantidade: number;
   valor_unitario: number;

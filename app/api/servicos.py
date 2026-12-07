@@ -446,7 +446,8 @@ class Estado:
                 "situacao": "fechada" if fechado else "projecao",
                 "apurado_ate_hoje": {"total": str(calc.total), "conhecimento_ate": agora.isoformat(),
                                      "ref": calc.ref, "definitivo": calc.definitivo,
-                                     "linhas": [{"ref": calc.ref_linha(l), "item": l.item, "quantidade": str(l.quantidade),
+                                     "linhas": [{"ref": calc.ref_linha(l), "item": l.item, "base_calculo": l.base_calculo,
+                                                 "quantidade": str(l.quantidade),
                                                  "valor": str(l.valor), "definitiva": l.definitiva}
                                                 for l in calc.linhas]},
                 "fechamento": dict(fechado) if fechado else None,
@@ -509,7 +510,7 @@ class Estado:
         for n in self.notas:
             if n["cliente"] not in cli:
                 continue
-            out.append({**{k: n[k] for k in ("nota_id", "competencia", "data_emissao", "item", "quantidade",
+            out.append({**{k: n[k] for k in ("nota_id", "competencia", "data_emissao", "tomador", "item", "base_calculo", "quantidade",
                                              "valor_unitario", "valor_item", "observacao")},
                         "ref": f"nota:{n['nota_id']}",
                         "ajustes_aplicados": [_aj(a) for a in ajustes if a.nota_destino == n["nota_id"]],

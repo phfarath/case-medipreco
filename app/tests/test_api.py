@@ -220,6 +220,17 @@ def test_outra_empresa_recebe_404_igual_a_inexistente(api):
     assert api.get("/api/pendencias", headers=rh_b).json() == []
 
 
+def test_dashboard_preserva_unidades_da_previa_e_das_notas(api):
+    faro = entrar(api, "rh.faro")
+    [previa] = api.get("/api/orgs/ORG-FARO/previa", headers=faro).json()
+    assert {l["base_calculo"] for l in previa["apurado_ate_hoje"]["linhas"]} == {"vidas-dia"}
+    notas = api.get("/api/orgs/ORG-FARO/notas", headers=faro).json()["notas"]
+    assert {n["base_calculo"] for n in notas} == {"vidas"}
+    cedro = entrar(api, "rh.cedro")
+    notas = api.get("/api/orgs/ORG-CEDRO/notas", headers=cedro).json()["notas"]
+    assert len({n["tomador"] for n in notas if n["competencia"] == "2026-10"}) == 3
+
+
 def test_cliente_nao_ve_o_studio(api):
     rh = entrar(api, "rh.aurora")
     assert api.get("/api/studio/conciliacao", headers=rh).status_code == 404
