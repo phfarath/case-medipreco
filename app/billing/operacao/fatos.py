@@ -54,8 +54,12 @@ CONCEITO_UNIDADE = {
     "fracao_retroativa": "percentual", "contagem_em": "datahora", "corte": "data", "janela_fechamento": "data",
     "competencia": "competencia", "clausula": "texto", "lote": "texto", "nota": "texto", "faixa_atravessada": "texto",
 }
-QUANTIDADES = {"vidas", "reais", "eventos", "quantidade", "percentual"}
-UNIDADE = {"vidas", "eventos", "reais", "data", "datahora", "competencia", "percentual", "texto", "quantidade"}
+CONCEITO_UNIDADE.update({"titulares_confirmados": "titulares", "vidas_dia_confirmadas": "vidas-dia",
+                         "titulares_cobrados": "titulares", "titulares_no_corte": "titulares", "vidas_no_corte": "vidas",
+                         **{c: "reais" for c in ("valor_corte", "processo", "emissao", "preco_unitario")}})
+CONCEITOS.update(CONCEITO_UNIDADE)
+QUANTIDADES = {"vidas-dia", "titulares", "vidas", "reais", "eventos", "quantidade", "percentual"}
+UNIDADE = {"vidas-dia", "titulares", "vidas", "eventos", "reais", "data", "datahora", "competencia", "percentual", "texto", "quantidade"}
 MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
 
@@ -110,9 +114,9 @@ def renderizar(f: Fato) -> str:
     v = f.valor
     if f.unidade == "reais":
         return reais(v)
-    if f.unidade in ("vidas", "eventos"):
+    if f.unidade in ("vidas-dia", "titulares", "vidas", "eventos"):
         n = int(v)
-        sing = {"vidas": "vida", "eventos": "evento"}[f.unidade]
+        sing = {"vidas-dia": "vida-dia", "titulares": "titular", "vidas": "vida", "eventos": "evento"}[f.unidade]
         return f"{_milhar(n)} {sing if abs(n) == 1 else f.unidade}"
     if f.unidade == "quantidade":
         return _milhar(int(v))
@@ -137,10 +141,10 @@ PSEUDONIMO = re.compile(r"\b(?:pessoa|evento|opaca):|\bP\d{5,}\b|\d{2}\.\d{3}\.\
 UNIDADE_ESCRITA = r"(vidas?|reais|real|eventos?|por ?cento|%|pessoas?|beneficiarios?|titulares?|vezes|meses|dias)"
 # Rótulo à esquerda do número → conceitos que ele pode nomear (texto já normalizado, sem acento).
 ROTULOS: list[tuple[str, set[str]]] = [
-    (r"\bcobr\w*", {"vidas_cobradas", "valor_cobrado"}),
+    (r"\bcobr\w*", {"vidas_cobradas", "titulares_cobrados", "valor_cobrado"}),
     (r"\bsua contagem\b|\bcontagem de voces\b|\bvoces (contaram|informaram|tem|tinham)\b|\binformad\w*|"
      r"\bsegundo voces\b", {"contagem_informada_cliente"}),
-    (r"\bconfirmad\w*", {"vidas_confirmadas", "total_confirmado"}),
+    (r"\bconfirmad\w*", {"vidas_confirmadas", "titulares_confirmados", "vidas_dia_confirmadas", "total_confirmado"}),
     (r"\bproje\w*", {"vidas_na_projecao", "total_projecao", "diferenca_projecao"}),
     (r"\bcorret[ao]\b|\bpela regra\b|\bcom o que se sabe hoje\b",
      {"vidas_pela_regra_hoje", "valor_pela_regra_hoje"}),

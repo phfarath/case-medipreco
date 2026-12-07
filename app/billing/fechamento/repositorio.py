@@ -151,7 +151,10 @@ CREATE TRIGGER IF NOT EXISTS ajuste_nota_so_ao_aplicar BEFORE UPDATE OF nota_des
 class Repositorio:
     def __init__(self, caminho: str | Path = ":memory:"):
         # timeout: duas conexões no mesmo arquivo esperam a vez em vez de falhar com "database is locked"
-        self.con = sqlite3.connect(str(caminho), isolation_level=None, timeout=30, check_same_thread=False)
+        # A API compartilha a conexão entre threads. Cada leitura precisa do próprio statement
+        # preparado para que consultas simultâneas preservem os parâmetros no Python 3.12.
+        self.con = sqlite3.connect(str(caminho), isolation_level=None, timeout=30,
+                                   check_same_thread=False, cached_statements=0)
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA foreign_keys = ON")
         self.con.executescript(ESQUEMA)

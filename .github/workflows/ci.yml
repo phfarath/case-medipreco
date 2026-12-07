@@ -107,3 +107,86 @@ jobs:
           path: artefatos/
           retention-days: 30
           if-no-files-found: warn
+
+  # D6: contrato do modo aws_agentcore com as DUAS imagens Docker de verdade (Runtime e API) e um Gateway falso.
+  # Sem AWS e sem segredo real: chave e senha são sorteadas aqui. Prova que os Dockerfiles constroem, que o
+  # contêiner do turno cumpre o contrato do Runtime e que a API publicada (com o portão) fala com ele.
+  contrato-agentcore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+
+      - name: Dependências do Gateway falso e do teste de contrato
+        run: python -m pip install -r app/requirements.txt
+
+      - name: Construir as imagens (turno e API)
+        run: |
+          docker build -f app/agentcore/Dockerfile -t medipreco-turno app
+          docker build -f app/api.Dockerfile -t medipreco-api .
+          docker image ls medipreco-*
+
+      - name: Subir Runtime (contêiner), Gateway falso e API (contêiner)
+        run: |
+          CHAVE="$(openssl rand -hex 32)"; SENHA="$(openssl rand -hex 16)"
+          echo "::add-mask::$CHAVE"; echo "::add-mask::$SENHA"
+          echo "MEDIPRECO_PORTAO_SENHA=$SENHA" >> "$GITHUB_ENV"
+          docker run -d --name turno --network host \
+            -e MEDIPRECO_GATEWAY_URL=http://127.0.0.1:9000/mcp -e MEDIPRECO_GATEWAY_AUTH=nenhuma medipreco-turno
+          (cd app && MEDIPRECO_API_URL=http://127.0.0.1:8000 MEDIPRECO_CHAVE_FERRAMENTAS="$CHAVE" \
+            nohup python -m uvicorn agentcore.gateway_falso:app --host 127.0.0.1 --port 9000 > ../gateway.log 2>&1 &)
+          docker run -d --name api --network host \
+            -e MEDIPRECO_AMBIENTE=dev -e MEDIPRECO_MODO_AGENTE=aws_agentcore \
+            -e MEDIPRECO_AGENTCORE_URL=http://127.0.0.1:8080 -e MEDIPRECO_CHAVE_FERRAMENTAS="$CHAVE" \
+            -e MEDIPRECO_PORTAO_SENHA="$SENHA" -e MEDIPRECO_SEGREDO_BILHETE="$(openssl rand -hex 32)" medipreco-api
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8000/api/saude > /dev/null && curl -fsS http://127.0.0.1:8080/ping > /dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/ping
+          curl -fsS http://127.0.0.1:8000/api/saude
+
+      - name: Portão fecha a demo publicada
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/usuarios-demo)" = 401
+          curl -fsS -u "medipreco:$MEDIPRECO_PORTAO_SENHA" http://127.0.0.1:8000/ | grep -q "<html"
+
+      - name: Teste de contrato (turno remoto, ferramentas pelo Gateway, resposta da Aurora)
+        working-directory: app
+        run: python -m agentcore.contrato http://127.0.0.1:8000
+
+      - name: Logs dos contêineres
+        if: always()
+        run: |
+          docker logs turno 2>&1 | tail -50 || true
+          docker logs api 2>&1 | tail -50 || true
+          tail -50 gateway.log || true
+
+  # D6: a infraestrutura passa no cfn-lint (com os esquemas de sa-east-1) e os scripts no shellcheck.
+  infra-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: cfn-lint
+        run: |
+          python -m pip install "cfn-lint==1.61.0"
+          cfn-lint -r sa-east-1 -- infra/cloudformation/*.yaml < /dev/null
+      - name: shellcheck
+        run: |
+          python -m pip install "shellcheck-py==0.11.0.1"
+          shellcheck --version
+          cd infra/scripts && shellcheck -x ./*.sh

@@ -13,6 +13,7 @@ import os
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from threading import Lock
 from typing import Callable
 
 from billing.acesso import Indice, org_id_do_contrato
@@ -104,6 +105,7 @@ class Estado:
         self.fat = None if config.ambiente() == "producao" else ServicoFaturamento(
             self.repo, self.fech, EmissorSimulado(), CobradorSimulado(), BancoSimulado(), relogio=relogio_real)
         self._conc = conciliacao
+        self._inicializacao_conciliacao = Lock()
         self._calcs: dict[str, Calculo] = {}
         self._bases: dict[bool, tuple[int, BaseVidas]] = {}
         self.ouvintes: list[Callable[[str, dict], None]] = []   # D4: a operação escuta eventos do domínio
@@ -125,9 +127,11 @@ class Estado:
 
     @property
     def conciliacao(self) -> Conciliacao:
-        if self._conc is None:
-            self._conc = conciliar(self.notas, self.contratos, self.base_kit, registrar=self._guardar_calc)
-        return self._conc
+        # Várias pessoas podem abrir o histórico enquanto a primeira conciliação ainda está em curso.
+        with self._inicializacao_conciliacao:
+            if self._conc is None:
+                self._conc = conciliar(self.notas, self.contratos, self.base_kit, registrar=self._guardar_calc)
+            return self._conc
 
     def _guardar_calc(self, c: Calculo) -> str:
         self._calcs[c.identidade] = c
@@ -186,7 +190,8 @@ class Estado:
             registrar_no_rastreador(r, self.conciliacao, self.base_kit, self.contratos)
             self._rast = (self.loja.versao, r)
         r = self._rast[1]
-        for c in self._calcs.values():
+        # Outra consulta pode registrar uma prévia durante a montagem desta visão.
+        for c in tuple(self._calcs.values()):
             r.registrar(c)
         self.aj.registrar_no_rastreador(r)
         for f in self.repo.todos("SELECT id FROM fechamento"):
@@ -446,7 +451,8 @@ class Estado:
                 "situacao": "fechada" if fechado else "projecao",
                 "apurado_ate_hoje": {"total": str(calc.total), "conhecimento_ate": agora.isoformat(),
                                      "ref": calc.ref, "definitivo": calc.definitivo,
-                                     "linhas": [{"ref": calc.ref_linha(l), "item": l.item, "quantidade": str(l.quantidade),
+                                     "linhas": [{"ref": calc.ref_linha(l), "item": l.item, "base_calculo": l.base_calculo,
+                                                 "quantidade": str(l.quantidade),
                                                  "valor": str(l.valor), "definitiva": l.definitiva}
                                                 for l in calc.linhas]},
                 "fechamento": dict(fechado) if fechado else None,
@@ -509,12 +515,25 @@ class Estado:
         for n in self.notas:
             if n["cliente"] not in cli:
                 continue
-            out.append({**{k: n[k] for k in ("nota_id", "competencia", "data_emissao", "item", "quantidade",
+            out.append({**{k: n[k] for k in ("nota_id", "competencia", "data_emissao", "tomador", "item", "base_calculo", "quantidade",
                                              "valor_unitario", "valor_item", "observacao")},
                         "ref": f"nota:{n['nota_id']}",
                         "ajustes_aplicados": [_aj(a) for a in ajustes if a.nota_destino == n["nota_id"]],
                         "ajustes_da_competencia": [_aj(a) for a in ajustes if a.competencia_origem == n["competencia"]]})
         return out
+
+    def quantidades_conciliadas(self, linha) -> dict | None:
+        nota = linha.nota
+        itens = [n for n in nota.itens_nota if n["item"].startswith("Mensalidade")]
+        if len(itens) != 1 or itens[0]["base_calculo"] not in ("titulares", "vidas"):
+            return None
+        calc = self.calcular(self.contratos[nota.cliente], nota.competencia, nota.contagem_em,
+                             detalhar=False, base=self.base_kit)
+        corte = calc.linha(nota.cnpj_tomador, nota.item_motor)
+        if corte.base_calculo != itens[0]["base_calculo"]:
+            return None
+        return {"unidade": corte.base_calculo, "cobradas": int(itens[0]["quantidade"]),
+                "no_corte": int(corte.quantidade), "unitario": itens[0]["valor_unitario"]}
 
     def divergencias(self, org_id: str) -> list[dict]:
         out = []

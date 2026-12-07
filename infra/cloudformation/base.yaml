@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Medipreco D6 (base): repositorio ECR do conteiner do turno e orcamento com alertas por email.
+  Nada aqui roda sozinho; o custo fixo e o armazenamento das imagens (centavos).
+
+Parameters:
+  EmailAlerta:
+    Type: String
+    Description: Email que recebe os alertas do orcamento.
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+  LimiteMensalUSD:
+    Type: Number
+    Default: 25
+    MinValue: 5
+    Description: Teto mensal do orcamento (USD). Alertas em 40% (real), 100% (real) e 100% (previsto).
+
+Resources:
+  RepoTurno:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: medipreco-turno
+      EmptyOnDelete: true                 # o teardown apaga o repositorio mesmo com imagens
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules": [{"rulePriority": 1, "description": "guarda so as 5 ultimas imagens",
+                      "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 5},
+                      "action": {"type": "expire"}}]}
+      Tags:
+        - Key: projeto
+          Value: medipreco-d6
+
+  Orcamento:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: medipreco-d6
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref LimiteMensalUSD
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 40
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref EmailAlerta
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref EmailAlerta
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref EmailAlerta
+
+Outputs:
+  RepoTurnoUri:
+    Value: !GetAtt RepoTurno.RepositoryUri
+  RepoTurnoArn:
+    Value: !GetAtt RepoTurno.Arn

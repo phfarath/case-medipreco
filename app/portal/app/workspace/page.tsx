@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PortalShell } from "@/components/PortalShell";
+import { PainelRH, PainelFinanceiro } from "@/components/PaineisCliente";
+import "./cliente.css";
 import { Memoria } from "@/components/Memoria";
 import { Conversas } from "@/components/Conversas";
 import {
   Botao, Erro, Estado, LegendaNaturezas, Modal, ModalTexto, Selo, SeloStatus, useAcao, useCarga,
 } from "@/components/ui";
-import { api, ApiErro, brl, data, dataHora, sair } from "@/lib/api";
+import { api, ApiErro, brl, data, dataHora } from "@/lib/api";
 import { useUsuario } from "@/lib/sessao";
 import {
   CAMPOS_LINHA, type Contestacao, type Divergencia, type Fatura, type LinhaArquivo, type Lote, type LoteResumo,
@@ -13,8 +16,12 @@ import {
 } from "@/lib/tipos";
 
 type Aba = "inicio" | "conversas" | "lotes" | "faturas" | "notas" | "contestacoes" | "memoria";
-const ABAS: [Aba, string][] = [["inicio", "Início"], ["conversas", "Conversas"], ["lotes", "Movimentações"],
-  ["faturas", "Faturas"], ["notas", "Notas e divergências"], ["contestacoes", "Contestações"], ["memoria", "Memória de cálculo"]];
+const ABAS: {id: Aba; label: string; icone: string}[] = [
+  {id: "inicio", label: "Visão geral", icone: "inicio"}, {id: "lotes", label: "Movimentações", icone: "pessoas"},
+  {id: "conversas", label: "Assistente", icone: "conversa"}, {id: "faturas", label: "Faturas", icone: "fatura"},
+  {id: "contestacoes", label: "Contestações", icone: "escudo"}, {id: "notas", label: "Notas e divergências", icone: "balanca"},
+  {id: "memoria", label: "Memória de cálculo", icone: "calculadora"},
+];
 
 export default function Workspace() {
   const u = useUsuario();
@@ -28,28 +35,23 @@ export default function Workspace() {
   const mudou = () => setVersao((v) => v + 1);
   if (!u || !org) return <main><p className="mudo" role="status">Carregando…</p></main>;
 
+  const financeiro = u.papeis.includes("financeiro");
+  const empresa = u.orgs.find((o) => o.org_id === org)?.nome;
+  const acoes = u.interno && <div className="linha-acoes">
+    {u.orgs.length > 1 && <select value={org} aria-label="Empresa" onChange={(e) => {
+      setOrg(e.target.value); setRef(""); setAba("inicio");
+    }}>{u.orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.nome}</option>)}</select>}
+    <a href="/studio/">Voltar ao Studio</a>
+  </div>;
+  const nomePortal = u.interno ? "Visão do cliente" : financeiro ? "Portal Financeiro" : "Portal RH";
   return (
-    <main>
-      <header className="topo">
-        <div>
-          <h1>{u.orgs.find((o) => o.org_id === org)?.nome}</h1>
-          <span className="mudo">{u.nome} · hoje nos dados: {data(u.hoje)}</span>
-        </div>
-        <div className="linha-acoes">
-          {u.orgs.length > 1 && (
-            <select value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Empresa">
-              {u.orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.nome}</option>)}
-            </select>
-          )}
-          {u.interno && <a href="/studio/">Studio</a>}
-          <button onClick={sair}>Sair</button>
-        </div>
-      </header>
-      <nav className="abas">
-        {ABAS.map(([k, t]) => <button key={k} className={aba === k ? "ativa" : ""} onClick={() => setAba(k)}>{t}</button>)}
-      </nav>
-      {aba === "inicio" && <Inicio org={org} versao={versao} abrir={abrir} podeContestar={!u.interno}
-                                   podeCorrigir={u.papeis.includes("rh")} mudou={mudou} irConversas={() => setAba("conversas")} />}
+    <PortalShell usuario={u} titulo={<>{nomePortal} — <em>{empresa}</em></>}
+      subtitulo={financeiro ? "Acompanhe sua cobrança, analise as notas e resolva divergências."
+        : "Gestão de beneficiários e movimentações do benefício de medicamentos."}
+      itens={ABAS} ativo={aba} onSelecionar={(id) => setAba(id as Aba)} acoes={acoes}>
+      <div key={org}>
+      {aba === "inicio" && <Inicio org={org} versao={versao} abrir={abrir} financeiro={financeiro} podeContestar={!u.interno}
+                                   podeCorrigir={u.papeis.includes("rh")} mudou={mudou} navegar={setAba} />}
       {aba === "conversas" && <Conversas org={org} usuario={u} versao={versao} mudou={mudou} abrirRef={abrir} />}
       {aba === "lotes" && <Lotes org={org} versao={versao} podeEnviar={u.papeis.includes("rh") && u.org_id === org}
                                  mudou={mudou} />}
@@ -57,14 +59,15 @@ export default function Workspace() {
       {aba === "notas" && <Notas org={org} abrir={abrir} />}
       {aba === "contestacoes" && <Contestacoes org={org} versao={versao} abrir={abrir} />}
       {aba === "memoria" && <MemoriaAba refInicial={ref} />}
-    </main>
+      </div>
+    </PortalShell>
   );
 }
 
 // ---------------------------------------------------------------- Início: o que é apurado, projeção e fechado
-function Inicio({ org, versao, abrir, podeContestar, podeCorrigir, mudou, irConversas }: {
+function Inicio({ org, versao, abrir, financeiro, podeContestar, podeCorrigir, mudou, navegar }: {
   org: string; versao: number; abrir: (r: string) => void; podeContestar: boolean; podeCorrigir: boolean;
-  mudou: () => void; irConversas: () => void;
+  financeiro: boolean; mudou: () => void; navegar: (aba: Aba) => void;
 }) {
   const previa = useCarga(() => api<Previa[]>(`/api/orgs/${org}/previa`), [org, versao]);
   const pend = useCarga(() => api<Pendencia[]>("/api/pendencias").then((ps) => ps.filter((p) => p.org_id === org)), [org, versao]);
@@ -74,16 +77,21 @@ function Inicio({ org, versao, abrir, podeContestar, podeCorrigir, mudou, irConv
   return (
     <section>
       {aviso && <p className="painel" role="status">{aviso}</p>}
+      {financeiro ? <PainelFinanceiro org={org} abrir={abrir} contestar={setContestando} />
+        : <Estado c={previa}>{(cs) => <PainelRH org={org} versao={versao} previas={cs}
+            irLotes={() => navegar("lotes")} irConversas={() => navegar("conversas")} />}</Estado>}
       <Estado c={pend} vazio={(ps) => ps.length === 0}>{(ps) => (
         <div className="painel alerta">
           <h2>{ps.length} {ps.length === 1 ? "pendência sua" : "pendências suas"}</h2>
-          {ps.map((p) => <PendenciaItem key={p.id} p={p} podeCorrigir={podeCorrigir} mudou={mudou} irConversas={irConversas} />)}
+          {ps.map((p) => <PendenciaItem key={p.id} p={p} podeCorrigir={podeCorrigir} mudou={mudou} irConversas={() => navegar("conversas")} />)}
         </div>
       )}</Estado>
       <Estado c={previa}>{(cs) => <>
-        <div className="painel"><LegendaNaturezas /></div>
+        <details className="painel cliente-detalhes"><summary>Detalhamento da prévia e memória por linha</summary>
+        <LegendaNaturezas />
         {cs.map((c) => <CartaoCompetencia key={c.contrato_id} c={c} abrir={abrir}
                                            contestar={podeContestar ? setContestando : undefined} />)}
+        </details>
       </>}</Estado>
       <ModalTexto aberto={contestando !== null} titulo="Contestar esta linha" rotulo="O que você não reconhece nesta linha?"
                   ajuda="A Medipreço recebe a contestação e responde por aqui. Abrir uma contestação não muda o valor sozinho."
@@ -112,8 +120,8 @@ function CartaoCompetencia({ c, abrir, contestar }: { c: Previa; abrir: (r: stri
           <div className="valor fechado">
             <span><Selo n="fechado" texto="Valor fechado" /></span>
             <strong>{brl(c.fechamento.total)}</strong>
-            <span className="mudo">aprovado por {c.fechamento.aprovado_por} · versão {c.fechamento.versao}</span>
-            <button className="link" onClick={() => abrir(c.fechamento!.ref)}>ver o fechamento</button>
+            <span className="mudo">Fechamento aprovado</span>
+            <button className="link" onClick={() => abrir(`fechamento:${c.fechamento!.id}`)}>ver o fechamento</button>
           </div>
         ) : (
           <div className="valor">
@@ -138,11 +146,11 @@ function CartaoCompetencia({ c, abrir, contestar }: { c: Previa; abrir: (r: stri
       </div>
       <p className="mudo">{c.prazo.descricao}</p>
       <table>
-        <thead><tr><th>Item</th><th>Vidas</th><th>Valor</th><th>Natureza</th><th /></tr></thead>
+        <thead><tr><th>Item</th><th>Quantidade</th><th>Valor</th><th>Natureza</th><th /></tr></thead>
         <tbody>
           {c.apurado_ate_hoje.linhas.map((l) => (
             <tr key={l.ref}>
-              <td>{l.item}</td><td>{l.quantidade}</td><td>{brl(l.valor)}</td>
+              <td>{l.item}</td><td>{Number(l.quantidade).toLocaleString("pt-BR")} {l.base_calculo}</td><td>{brl(l.valor)}</td>
               <td>{l.definitiva || fechada ? <Selo n="fechado" /> : <Selo n="apurado" />}</td>
               <td className="linha-acoes">
                 <button className="link" onClick={() => abrir(l.ref)}>como chegamos aqui</button>
@@ -296,7 +304,7 @@ function ResumoLote({ l }: { l: Lote }) {
         {l.colunas_ignoradas?.length ? ` · colunas descartadas: ${l.colunas_ignoradas.join(", ")}` : ""}</p>
       {l.status === "suspeito" && (
         <p>Este arquivo ficou em análise: ele aparece como projeção, não entra no valor apurado nem em fechamento
-          até ser confirmado. A Medipreço vai falar com você na aba Conversas.
+          até ser confirmado. A Medipreço vai falar com você pelo Assistente.
           {l.motivos_suspeita.length > 0 && <> Motivos: {l.motivos_suspeita.join("; ")}.</>}</p>
       )}
       {l.rejeicoes.length > 0 && (
@@ -313,7 +321,7 @@ function ResumoLote({ l }: { l: Lote }) {
           </tbody>
         </table>
       )}
-      {l.rejeicoes.length > 0 && <p className="mudo">As linhas recusadas viraram pendências: corrija pelo Início.</p>}
+      {l.rejeicoes.length > 0 && <p className="mudo">As linhas recusadas viraram pendências: corrija pela Visão geral.</p>}
     </div>
   );
 }
@@ -397,7 +405,7 @@ function Contestacoes({ org, versao, abrir }: { org: string; versao: number; abr
   return (
     <section className="painel">
       <h2>Contestações</h2>
-      <Estado c={cs}>{(xs) => xs.length === 0 ? <p className="mudo">Nenhuma contestação. Para contestar, use o link ao lado de cada linha no Início.</p> : (
+      <Estado c={cs}>{(xs) => xs.length === 0 ? <p className="mudo">Nenhuma contestação. Para contestar, use o link ao lado de cada linha na Visão geral.</p> : (
         <table>
           <thead><tr><th>Quando</th><th>O quê</th><th>Motivo</th><th>Situação</th></tr></thead>
           <tbody>

@@ -1,0 +1,56 @@
+main.entrada {
+  display: grid; grid-template-columns: 58% minmax(0, 1fr); max-width: none;
+  min-height: 100dvh; padding: 0; color: #0b283e; background: #fafcfc;
+}
+.entrada-apresentacao {
+  min-width: 0; position: relative; isolation: isolate; color: white; padding: clamp(38px, 6vw, 104px) 13% clamp(68px, 9vw, 145px) clamp(32px, 5.5vw, 96px);
+  display: flex; flex-direction: column; justify-content: center;
+  background-color: #083b4d; background-image: url("/login-equipe.webp"); background-position: left center; background-size: cover;
+  clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);
+}
+.entrada-apresentacao::before {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #023348f5 0%, #003548d9 47%, #01344994 100%); z-index: -2;
+}
+.entrada-apresentacao::after {
+  content: ""; position: absolute; inset: auto 0 0; height: min(15vw, 140px);
+  background: url("/ondas.webp") center bottom / 100% 100% no-repeat; pointer-events: none; z-index: -1;
+}
+.entrada-marca { margin-bottom: clamp(40px, 7.6vh, 88px); }
+.entrada-marca img { width: clamp(185px, 21vw, 350px); height: auto; display: block; }
+.entrada-titulo::before { content: ""; display: block; width: 51px; height: 6px; margin-bottom: 13px; border-radius: 8px; background: #1de0ce; }
+.entrada-titulo h1 { margin: 0; color: white; font-size: clamp(2.3rem, 3.95vw, 4.6rem); line-height: 1.08; letter-spacing: -.055em; }
+.entrada-titulo p { max-width: 20ch; margin: 16px 0 0; font-size: clamp(1.42rem, 2.3vw, 2.7rem); font-weight: 450; letter-spacing: -.023em; line-height: 1.24; }
+.entrada-beneficios { margin: clamp(28px, 5vh, 60px) 0 0; padding: 0; list-style: none; display: grid; gap: clamp(14px, 2.1vh, 26px); }
+.entrada-beneficios li { display: flex; align-items: center; gap: clamp(13px, 1.4vw, 24px); }
+.entrada-icone { border-radius: 13px; width: clamp(44px, 4.2vw, 66px); height: clamp(44px, 4.2vw, 66px); display: grid; place-items: center; background: #006e80bd; flex: none; }
+.entrada-beneficios strong, .entrada-beneficios li div span { display: block; }
+.entrada-beneficios strong { font-size: clamp(1.04rem, 1.35vw, 1.45rem); font-weight: 680; line-height: 1.2; }
+.entrada-beneficios li div span { font-size: clamp(.87rem, 1.06vw, 1.2rem); line-height: 1.42; margin-top: 4px; color: #f3fcfd; }
+.entrada-acesso { align-self: center; padding: clamp(20px, 3vw, 58px) clamp(20px, 3.2vw, 58px) clamp(20px, 3vw, 58px) 0; }
+.entrada-cartao { background: #fff; padding: clamp(25px, 3.1vw, 58px); border: 1px solid #e0e8eb; border-radius: 22px; box-shadow: 0 12px 32px #1c354009; }
+.entrada-chave { display: inline-grid; place-items: center; width: 51px; height: 51px; border-radius: 14px; background: #e3f5f1; color: #007c71; margin-bottom: 20px; }
+.entrada-cartao h2 { margin: 0; color: #0a273e; font-weight: 730; font-size: clamp(1.75rem, 2.65vw, 3rem); letter-spacing: -.046em; line-height: 1.12; }
+.entrada-cartao > p { color: #516476; margin: 12px 0 0; line-height: 1.45; }
+.entrada-conta { display: flex; align-items: center; gap: 15px; background: #f0f8f6; border: 1px solid #c8e6df; padding: 17px; border-radius: 11px; margin: clamp(26px, 3vw, 46px) 0 18px; color: #006b61; }
+.entrada-conta svg, .entrada-ajuda svg { flex: none; }
+.entrada-conta strong, .entrada-conta span { display: block; }
+.entrada-conta span { font-size: .8rem; color: #486962; }
+.entrada-conta strong { font-size: 1.02rem; }
+.entrada-cartao button.primario { display: block; width: 100%; background: #007e72; border-color: #007e72; border-radius: 10px; min-height: 49px; font-weight: 700; }
+.entrada-cartao button.primario:hover:enabled { background: #00685e; }
+.entrada-cartao .entrada-ajuda { display: flex; align-items: flex-start; gap: 10px; padding-top: 20px; border-top: 1px solid #e2ebed; margin-top: 24px; font-size: .89rem; }
+@media (max-width: 760px) {
+  main.entrada { grid-template-columns: 1fr; align-content: start; }
+  .entrada-apresentacao { clip-path: none; padding: 25px 24px 42px; background-position: center 36%; }
+  .entrada-marca { margin-bottom: 25px; }
+  .entrada-marca img { width: 155px; }
+  .entrada-titulo h1 { font-size: 2.1rem; }
+  .entrada-titulo p { max-width: 29ch; font-size: 1.14rem; margin: 9px 0 0; }
+  .entrada-apresentacao::after { height: 28px; }
+  .entrada-beneficios { display: none; }
+  .entrada-acesso { padding: 20px 15px; }
+  .entrada-cartao { padding: 23px; border-radius: 16px; }
+  .entrada-chave { width: 39px; height: 39px; margin-bottom: 12px; }
+  .entrada-chave svg { width: 22px; }
+  .entrada-cartao h2 { font-size: 1.7rem; }
+}

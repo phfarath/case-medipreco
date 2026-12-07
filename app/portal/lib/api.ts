@@ -73,3 +73,35 @@ export const dataHora = (s?: string | null) =>
   s ? new Date(s).toLocaleString("pt-BR", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
 
 export const data = (s?: string | null) => (s ? new Date(s).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—");
+
+const conceitos: Record<string, string> = {
+  comp: "Competência", competencia: "Competência", vidas_cobradas: "Vidas cobradas",
+  vidas_pela_regra_hoje: "Vidas pela regra com os dados atuais", contagem_informada_cliente: "Contagem do RH",
+  diferenca_vidas: "Diferença de vidas", saidas_antes_do_corte_informadas_depois: "Saídas anteriores comunicadas após o corte",
+  saidas_no_dia_do_corte: "Saídas no dia do corte", saidas_depois_do_corte: "Saídas após o corte",
+  vidas_confirmadas: "Vidas confirmadas", vidas_na_projecao: "Vidas na projeção", eventos_no_lote: "Movimentações no arquivo",
+  fracao_retroativa: "Movimentações retroativas", janela_fechamento: "Abertura do fechamento", contagem_em: "Data da contagem",
+  valor_pela_regra_hoje: "Valor com os dados da extração", diferenca_valor: "Diferença de valor", total_projecao: "Valor projetado",
+  pendencias_bloqueantes: "Pendências que impedem o fechamento", corte: "Data do corte", clausula: "Cláusula do contrato",
+  titulares_confirmados: "Titulares confirmados", vidas_dia_confirmadas: "Vidas-dia confirmadas",
+  titulares_cobrados: "Titulares cobrados", titulares_no_corte: "Titulares no corte", vidas_no_corte: "Vidas no corte",
+  valor_corte: "Mensalidade no corte", preco_unitario: "Preço por unidade", lote: "Arquivo",
+  E_exec: "Erro de execução", D_metodo: "Diferença de método", D_janela: "Mudança entre corte e emissão",
+  D_retro: "Informação posterior à emissão", faixa_atravessada: "Mudança de faixa", total_confirmado: "Valor confirmado",
+  valor_cobrado: "Valor cobrado", na_emissao: "Saldo na emissão", na_extracao: "Saldo na extração", execucao: "Erro de execução",
+  lote_suspeito: "Lotes em quarentena", contestacao: "Contestações abertas",
+};
+export const conceito = (nome: string) => conceitos[nome] ?? nome.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+
+export function valorDoFato(valor: string, unidade: string) {
+  if (unidade === "reais") return brl(valor);
+  if (unidade === "data") return data(valor);
+  if (unidade === "datahora") return dataHora(valor);
+  if (unidade === "competencia") return valor.split("-").reverse().join("/");
+  if (unidade === "percentual") return Number(valor).toLocaleString("pt-BR", { style: "percent" });
+  if (["quantidade", "vidas", "eventos", "titulares", "vidas-dia"].includes(unidade)) {
+    const n = Number(valor).toLocaleString("pt-BR");
+    return unidade === "quantidade" ? n : n + " " + (Number(valor) === 1 ? { "vidas-dia": "vida-dia", titulares: "titular", vidas: "vida", eventos: "evento" }[unidade] : unidade);
+  }
+  return valor;
+}

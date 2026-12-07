@@ -32,6 +32,8 @@ from billing.operacao.registro import RegistroOperacional
 
 from .auth import Usuario
 from .servicos import Estado, prazo
+from .turno import (CONSULTAS, FerramentaNaoEncontrada, consultar, saida_json, SISTEMA_REDATOR, VERSAO_CONTRATO, TEMPLATES_FIXOS, numeros_no_texto, tpl_explicacao,  # noqa: F401  reexportados
+                    tpl_lote_suspeito)
 
 AGENTE = "agente"
 SLA_RESPOSTA = timedelta(hours=24)
@@ -41,7 +43,7 @@ MESES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "mai
          "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
 
 
-class NaoEncontrado(LookupError):
+class NaoEncontrado(FerramentaNaoEncontrada):
     pass
 
 
@@ -85,9 +87,11 @@ class Ferramentas:
                  "hipoteses": sorted(n for n, p in c.params.items() if p.status == "hipotese")}
             sfx = f"_{i}" if i else ""
             fonte = f"previa:{c.contrato_id}/{comp}@{agora.isoformat()}"
+            unidade = calc.linhas[0].base_calculo
+            conceito_qtd = {"titulares": "titulares_confirmados", "vidas-dia": "vidas_dia_confirmadas"}.get(unidade, "vidas_confirmadas")
             fatos.update({f"comp{sfx}": self._fato(org, f"comp{sfx}", "competencia", comp, "competencia", fonte, comp),
                           f"total{sfx}": self._fato(org, f"total{sfx}", "total_confirmado", calc.total, "reais", fonte, comp),
-                          f"vidas{sfx}": self._fato(org, f"vidas{sfx}", "vidas_confirmadas", d["quantidade"], "vidas", fonte, comp),
+                          f"vidas{sfx}": self._fato(org, f"vidas{sfx}", conceito_qtd, d["quantidade"], unidade, fonte, comp),
                           f"janela{sfx}": self._fato(org, f"janela{sfx}", "janela_fechamento", j.abre_em.date().isoformat(),
                                                      "data", f"janela:{c.contrato_id}/{comp}", comp),
                           f"bloqueios{sfx}": self._fato(org, f"bloqueios{sfx}", "pendencias_bloqueantes", d["bloqueios"],
@@ -102,7 +106,12 @@ class Ferramentas:
                       "lotes_em_quarentena": len(self.e.lotes_em_quarentena(org))}, fatos)
 
     # ---------------------------------------------------------------- lote
-    def status_lote(self, org: str, lote_id: str) -> Saida:
+    def status_lote(self, org: str, lote_id: str | None = None) -> Saida:
+        if lote_id is None:
+            ultimo = self.e.loja.um("SELECT id FROM lote WHERE org_id=? ORDER BY recebido_em DESC, rowid DESC LIMIT 1", org)
+            if ultimo is None:
+                raise NaoEncontrado("arquivo")
+            lote_id = ultimo["id"]
         l = self.e.loja.um("SELECT * FROM lote WHERE id=? AND org_id=?", lote_id, org)
         if l is None:
             raise NaoEncontrado(lote_id)
@@ -152,16 +161,22 @@ class Ferramentas:
         return Saida(dados, fatos)
 
     # ---------------------------------------------------------------- contagem cobrada x contagem do cliente
-    def explicar_contagem(self, org: str, competencia: str, contagem_cliente: int | None = None) -> Saida:
+    def explicar_contagem(self, org: str, competencia: str | None = None, contagem_cliente: int | None = None,
+                          nota_id: str | None = None) -> Saida:
         """Por que a nota cobrou N vidas: decompõe a diferença em saídas comunicadas depois da contagem,
         separadas pela data em que aconteceram em relação ao dia do corte. Só contagens; nenhuma vida sai daqui."""
         clientes = {c.cliente: c for c in self.e.contratos_da_org(org)}
-        itens = [n for n in self.e.notas if n["cliente"] in clientes and n["competencia"] == competencia]
+        itens = [n for n in self.e.notas if n["cliente"] in clientes and (not nota_id or n["nota_id"] == nota_id)]
+        if not competencia and itens:
+            competencia = max(n["competencia"] for n in itens)
+        itens = [n for n in itens if n["competencia"] == competencia]
         if not itens:
-            raise NaoEncontrado(f"nota de {competencia}")
+            raise NaoEncontrado("nota")
+        if len({n["nota_id"] for n in itens}) > 1:
+            return Saida({"pedir_nota": True}, {})
         c = clientes[itens[0]["cliente"]]
-        if c.tipo_regra != "foto_dia":
-            raise NaoEncontrado("explicação por foto do dia só vale para contratos com dia de apuração")
+        if c.tipo_regra != "foto_dia" or nota_id:
+            return self._nota_conciliada(org, c, itens[0]["nota_id"], competencia)
         agora = self.e.agora()
         contagem_em = datetime.fromisoformat(itens[0]["contagem_em"])
         corte = contagem_em.date()
@@ -225,108 +240,60 @@ class Ferramentas:
                                         (("antes", 1), ("no_dia", 1), ("depois", 1), ("entradas_tardias", -1))))
         return Saida(dados, fatos, tuple(relacoes))
 
+    def _nota_conciliada(self, org, contrato, nota_id, competencia) -> Saida:
+        linhas = [l for l in self.e.conciliacao.linhas if l.nota.cliente == contrato.cliente
+                  and l.nota.nota_id == nota_id and l.nota.competencia == competencia]
+        if not linhas:
+            raise NaoEncontrado("nota")
+        ref = f"nota:{nota_id}"
+        fatos = {}
+
+        # Referências agregadas da conciliação. A chave de rateio por CNPJ fica só na API.
+        memoria = linhas[0].ref if len(linhas) == 1 and linhas[0].nota.chave == "nota" else ref
+
+        def fato(chave, conceito, valor, unidade, fonte=None):
+            fatos[chave] = self._fato(org, chave, conceito, valor, unidade, fonte or ref, competencia)
+
+        fato("nota", "nota", nota_id, "texto")
+        fato("comp", "competencia", competencia, "competencia")
+        for chave, atributo in (("valor_cobrado", "C"), ("valor_corte", "R_corte"), ("processo", "P"),
+                                ("emissao", "R_emis"), ("valor_hoje", "R_hoje")):
+            conceito = "valor_pela_regra_hoje" if chave == "valor_hoje" else chave
+            fato(chave, conceito, sum(getattr(l, atributo) for l in linhas), "reais", ref if atributo == "C" else memoria)
+        relacoes = []
+        for chave, base in (("execucao", "processo"), ("na_emissao", "emissao"), ("na_extracao", "valor_hoje")):
+            # Perspectiva do RH: positivo = foi cobrado a mais.
+            fato(chave, "diferenca_valor", fatos["valor_cobrado"].valor - fatos[base].valor, "reais", memoria)
+            relacoes.append(Relacao(chave, chave, (("valor_cobrado", 1), (base, -1))))
+        # Só comparamos quantidades da mensalidade na mesma unidade. Ajustes já entram nos totais.
+        if len(linhas) == 1:
+            q = self.e.quantidades_conciliadas(linhas[0])
+            if q:
+                unidade = q["unidade"]
+                fato("cobradas", "titulares_cobrados" if unidade == "titulares" else "vidas_cobradas", q["cobradas"], unidade)
+                fato("no_corte", unidade + "_no_corte", q["no_corte"], unidade, linhas[0].calculos["corte"])
+                if q["unitario"] is not None:
+                    fato("unitario", "preco_unitario", q["unitario"], "reais")
+        return Saida({"historica": True, "competencia": competencia, "ref_nota": ref}, fatos, tuple(relacoes))
+
     # ---------------------------------------------------------------- pendências (contagem por tipo)
     def pendencias(self, org: str) -> Saida:
         rows = self.e.loja.todos("SELECT tipo, para, COUNT(*) n FROM pendencia WHERE org_id=? AND status='aberta' "
                                  "GROUP BY tipo, para ORDER BY tipo", org)
-        return Saida({"org_id": org, "por_tipo": [dict(r) for r in rows]}, {})
-
-
-# =====================================================================================================================
-# Templates (o texto padrão; o LLM, quando houver, só reescreve o tom com os mesmos marcadores)
-# =====================================================================================================================
-def tpl_lote_suspeito(d: dict, fatos: dict) -> tuple[str, set[str]]:
-    sin = set(d["sinais"])
-    porque = []
-    if "retroatividade" in sin and "retro" in fatos:
-        porque.append("{f:retro} dos movimentos têm data de mais de dois meses atrás")
-    if "composicao" in sin:
-        porque.append("quase todos são entradas de pessoas que nunca apareceram na base de vocês")
-    if "tamanho" in sin:
-        porque.append("o arquivo é bem maior do que os que vocês costumam mandar")
-    impacto = ("Se ele estiver certo, {f:comp} passa de {f:vidas_antes} para {f:vidas_depois} e de "
-               "{f:total_antes} para {f:total_depois}")
-    if "faixa" in fatos:
-        impacto += ", atravessando a {f:faixa} da tabela de preço"
-    txt = (f"Olá! Recebemos o arquivo {{f:lote}} com {{f:eventos}} e ele ficou em análise antes de entrar na prévia: "
-           f"{'; '.join(porque) or 'ele foge do padrão dos envios anteriores'}.\n\n{impacto}.\n\n"
-           "Enquanto não confirmarmos, ele não entra no valor confirmado. O arquivo está correto, ou foi enviado por "
-           "engano? A prévia fecha em {f:janela}.")
-    return txt, {"lote", "vidas_antes", "vidas_depois", "total_antes", "total_depois"}
-
-
-def tpl_explicacao(d: dict, fatos: dict) -> tuple[str, set[str]]:
-    partes = ["A nota {f:nota} de {f:comp} cobrou {f:cobradas}, contadas em {f:contagem_em}, que é a foto do dia "
-              "de apuração do contrato ({f:clausula})."]
-    if "cliente" in fatos:
-        if d.get("diferenca_explicada"):
-            partes.append("A sua contagem de {f:cliente} é posterior a essa foto, e a diferença de {f:dif_vidas} são "
-                          "saídas que chegaram para nós depois da contagem:")
-        else:
-            partes.append("A sua contagem de {f:cliente} não bate só com as saídas comunicadas depois da foto; "
-                          "vou pedir para a operação olhar com você. O que conseguimos explicar:")
-    else:
-        partes.append("Depois da foto chegaram saídas que mudam a contagem:")
-    itens = []
-    if d["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-        itens.append("- {f:antes} saíram antes de {f:corte}, mas foram comunicadas depois da contagem. Com o que se "
-                     "sabe hoje, a contagem correta seria {f:regra_hoje} ({f:valor_hoje} em vez de {f:valor_cobrado}).")
-    if d["comunicadas_depois_da_contagem"]["saidas_no_dia_do_corte"]:
-        itens.append("- {f:no_dia} saíram no próprio dia {f:corte}. O contrato não diz se quem sai no dia conta; "
-                     "hoje contamos como ativas, e essa convenção ainda está em aberto com a Medipreço.")
-    if d["comunicadas_depois_da_contagem"]["saidas_depois_do_corte"]:
-        itens.append("- {f:depois} saíram depois de {f:corte} e foram cobradas corretamente pelo contrato.")
-    txt = "\n".join([" ".join(partes), *itens])
-    if d["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-        txt += ("\n\nA diferença de {f:dif_valor} é um ajuste possível, que a operação avalia. Se quiser, abra uma "
-                "contestação por aqui e eu encaminho com essa memória de cálculo.")
-    return txt, {"cobradas", "contagem_em", "regra_hoje", "valor_cobrado"}
-
-
-TEMPLATES_FIXOS = {
-    "envio_errado_recebido": ("Obrigado por avisar. Preparei o pedido para desconsiderar o arquivo {f:lote}; ele "
-                              "precisa ser aprovado por duas pessoas da Medipreço. Até lá ele continua fora do valor "
-                              "confirmado, que hoje é {f:total_antes}.", {"lote"}),
-    "lote_confirmado_recebido": ("Obrigado pela confirmação. A operação da Medipreço vai revisar e liberar o arquivo "
-                                 "{f:lote}; quando isso acontecer, o valor confirmado passa a considerar esses "
-                                 "movimentos.", {"lote"}),
-    "lote_anulado": ("Depois da aprovação de duas pessoas da Medipreço, o arquivo {f:lote} foi desconsiderado. O "
-                     "valor confirmado de {f:comp} continua {f:total_antes}, e a projeção que considerava o arquivo "
-                     "deixou de existir.", {"lote", "total_antes"}),
-    "previa_atual": ("Hoje o valor confirmado de {f:comp} é {f:total}, com {f:vidas}. O fechamento abre em {f:janela}. "
-                     "Se a dúvida for sobre outra coisa, uma pessoa da operação pode ajudar por aqui.",
-                     {"comp", "total"}),
-    "proposta_rejeitada": ("A Medipreço revisou o pedido sobre o arquivo {f:lote} e uma pessoa da operação vai falar "
-                           "com você para combinar o próximo passo.", {"lote"}),
-    "lembrete_lote": ("Passando para lembrar: o arquivo {f:lote} continua em análise e fora do valor confirmado. "
-                      "Ele está correto, ou foi enviado por engano? A prévia fecha em {f:janela}.", {"lote", "janela"}),
-    "handoff": ("Recebi sua mensagem e encaminhei para uma pessoa da operação da Medipreço, que responde por aqui.",
-                set()),
-    "handoff_saude": ("Recebi sua mensagem e encaminhei para uma pessoa da operação da Medipreço. Por cuidado com "
-                      "dados de saúde, não guardei o trecho que parecia falar disso; se precisar, ela pede de novo.",
-                      set()),
-    "contestacao_recebida": ("Recebi sua discordância e encaminhei para a operação da Medipreço, com a memória de "
-                             "cálculo da competência. Ela responde por aqui.", set()),
-    "previa_pre_fechamento": ("Faltam poucos dias para fechar {f:comp}: o fechamento abre em {f:janela}. Hoje o valor "
-                              "confirmado é {f:total}, com {f:vidas}.", {"comp", "janela", "total"}),
-}
-
-SISTEMA_REDATOR = (
-    "Você reescreve, em português do Brasil e em tom cordial e direto, uma mensagem da Medipreço para o RH de uma "
-    "empresa cliente. Regras: use somente os marcadores {f:id} já presentes para qualquer número, data, valor, "
-    "mês, nota ou lote; não escreva algarismos nem nomes de meses fora deles; não prometa estorno, desconto, "
-    "anulação, correção ou aprovação; não cite pessoas nem outras empresas. A unidade já vem dentro do marcador: "
-    "não escreva vidas, reais, R$ ou % junto dele. Mantenha cada marcador descrito com o mesmo sentido do rascunho "
-    "(quem contou, se é cobrado, confirmado, projeção ou contagem pela regra de hoje; saída antes, no dia ou depois "
-    "do corte) e não ligue números por diferença além do que o rascunho já liga. Responda só com o texto reescrito.")
+        fatos = {tipo: self._fato(org, tipo, "pendencias_bloqueantes", sum(r["n"] for r in rows if r["tipo"] == tipo),
+                                  "quantidade", "pendencias:fechamento") for tipo in self.e.BLOQUEIAM_FECHAMENTO}
+        return Saida({"org_id": org, "por_tipo": [dict(r) for r in rows]}, fatos)
 
 
 # =====================================================================================================================
 # Agente: workflows, conversas e operações
 # =====================================================================================================================
 class Agente:
-    def __init__(self, e: Estado, llm: ClienteLLM | None = None, jev: ClassificadorJev | None = None):
+    def __init__(self, e: Estado, llm: ClienteLLM | None = None, jev: ClassificadorJev | None = None,
+                 executor: Any = None, bilhetes: Any = None):
         self.e = e
+        self.executor = executor            # D6: ExecutorAgentCore no modo aws_agentcore; None no modo local
+        self.bilhetes = bilhetes            # D6: emite o bilhete que autoriza o Runtime a ler esta org pelo Gateway
         self.r = RegistroOperacional(e.loja.con)
         self.f = Ferramentas(e)
         self.llm = llm
@@ -349,32 +316,49 @@ class Agente:
         return s
 
     def _redigir(self, org: str, txt_tpl: str, obrig: set[str], fatos: dict[str, Fato], conversa_id: str | None,
-                 workflow: str, personalizar: bool = False, relacoes: tuple[Relacao, ...] = ()) -> tuple[str, dict]:
-        """Template sempre; LLM só se pedido e disponível. Verificação nos dois (o template também é conferido)."""
+                 workflow: str, personalizar: bool = False, relacoes: tuple[Relacao, ...] = (),
+                 remoto: tuple[str, str] | None = None) -> tuple[str, dict]:
+        """Template sempre; LLM só se pedido e disponível. Verificação nos dois (o template também é conferido).
+
+        D6: `remoto` é o rascunho que veio do AgentCore Runtime (texto com marcadores, método). Ele passa pelo
+        mesmo verificador, contra os fatos calculados aqui; reprovado, fica o template local."""
         agora = self.e.agora()
         outras = {o.nome for oid, o in self.e.orgs.items() if oid != org}
         conferir = lambda t: verificar(t, fatos, org, obrigatorios=obrig, relacoes=relacoes,  # noqa: E731
                                        outras_orgs=outras)
+        motivo = "sem_cliente" if personalizar else "consulta_deterministica"
         texto, metodo = txt_tpl, "template"
-        if personalizar and self.llm is not None:
-            fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items()}
+        if remoto is not None and remoto[1].startswith("llm:"):
+            t1 = time.perf_counter()
+            v = conferir(remoto[0])
+            self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
+                           conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados,
+                                                             "origem": "aws_agentcore"})
+            motivo = "aceito" if v.ok else "reprovado"
+            if v.ok:
+                texto, metodo = remoto[0], f"aws_agentcore:{remoto[1]}"
+        elif remoto is None and personalizar and self.llm is not None:
+            fatos_llm = {k: {"conceito": v.conceito, "como_aparece": montar(f"{{f:{k}}}", fatos)} for k, v in fatos.items() if f"{{f:{k}}}" in txt_tpl}
             pedido = json.dumps({"fatos": fatos_llm, "rascunho": txt_tpl}, ensure_ascii=False)
             t0 = time.perf_counter()
             try:
                 resp = self.llm.completar(SISTEMA_REDATOR, pedido, MODELO_PEQUENO, max_tokens=500)
                 self.r.chamada(org, "redacao", workflow, f"llm:{resp.modelo}", resp.latencia_ms, True, agora,
-                               conversa_id, workflow, resp.modelo, entrada={"fatos": sorted(fatos)},
-                               resultado={"real": resp.real}, tokens_entrada=resp.tokens_entrada,
-                               tokens_saida=resp.tokens_saida, custo_usd=str(resp.custo_usd))
+                               conversa_id, workflow, resp.modelo, entrada={"fatos": sorted(fatos_llm)},
+                               resultado={"real": resp.real, "provedor": resp.provedor}, tokens_entrada=resp.tokens_entrada,
+                               tokens_saida=resp.tokens_saida, custo_usd=resp.metricas()["custo_usd"])
                 t1 = time.perf_counter()
                 v = conferir(resp.texto)
                 self.r.chamada(org, "verificacao", workflow, "codigo", (time.perf_counter() - t1) * 1000, v.ok, agora,
                                conversa_id, workflow, resultado={"motivos": v.motivos, "fatos_usados": v.usados})
+                motivo = "aceito" if v.ok else "reprovado"
                 if v.ok:
                     texto, metodo = resp.texto, f"llm:{resp.modelo}"
             except Exception as ex:                               # LLM fora do ar: segue o template
+                motivo = "falha_llm"
                 self.r.chamada(org, "redacao", workflow, "llm", (time.perf_counter() - t0) * 1000, False, agora,
-                               conversa_id, workflow, MODELO_PEQUENO, erro=type(ex).__name__)
+                               conversa_id, workflow, getattr(self.llm, "modelo_bedrock", MODELO_PEQUENO),
+                               tokens_entrada=None, tokens_saida=None, custo_usd=None, erro=type(ex).__name__)
         if metodo == "template":
             t1 = time.perf_counter()
             v = conferir(texto)
@@ -385,7 +369,7 @@ class Agente:
         usados = sorted(set(re.findall(r"\{f:([a-z0-9_]+)\}", texto)))
         afirmacoes = [{"id": k, "conceito": fatos[k].conceito, "valor": str(fatos[k].valor), "unidade": fatos[k].unidade,
                        "competencia": fatos[k].competencia, "fonte": fatos[k].fonte} for k in usados]
-        return montar(texto, fatos), {"redacao": metodo, "afirmacoes": afirmacoes}
+        return montar(texto, fatos), {"redacao": metodo, "motivo_redacao": motivo, "afirmacoes": afirmacoes}
 
     def _dizer(self, org: str, cid: str, chave_tpl: str, fatos: dict, workflow: str, dados: dict | None = None) -> None:
         txt, obrig = TEMPLATES_FIXOS[chave_tpl]
@@ -479,29 +463,73 @@ class Agente:
             raise ValueError("conversa encerrada: abra uma nova")
         org, agora = conv["org_id"], self.e.agora()
         risco = sinais_de_risco(texto)
-        # dado de saúde não vai para LLM nenhum e não fica guardado (LGPD art. 11; minimização)
-        clf = Classificador(jev=self.classificador.jev) if risco["dado_saude"] else self.classificador
-        c, tentativas = clf.classificar(texto)
-        for metodo, lat, res, erro in tentativas:
-            rl = res.resposta_llm if res else None
-            self.r.chamada(org, "classificacao", "intencao", metodo, lat, res is not None, agora, cid, conv["workflow"],
-                           rl.modelo if rl else None, resultado={"intencao": res.intencao, "confianca": res.confianca,
-                                                                 "flags": res.flags} if res else {},
-                           tokens_entrada=rl.tokens_entrada if rl else 0, tokens_saida=rl.tokens_saida if rl else 0,
-                           custo_usd=str(rl.custo_usd) if rl else "0", erro=erro)
+        # D6: no modo aws_agentcore o turno vai ao Runtime; dado de saúde nunca sai da FastAPI
+        remoto, turno = None, None
+        if self.executor is not None:
+            turno = "local (dado de saúde não sai da API)" if risco["dado_saude"] else None
+            if turno is None:
+                remoto = self._turno_remoto(org, cid, conv, texto)
+                turno = "aws_agentcore" if remoto is not None else "local (AgentCore indisponível)"
+        if remoto is not None:
+            c = remoto.classificacao
+        else:
+            # dado de saúde não vai para LLM nenhum e não fica guardado (LGPD art. 11; minimização)
+            clf = Classificador(jev=self.classificador.jev) if risco["dado_saude"] else self.classificador
+            c, tentativas = clf.classificar(texto)
+            for metodo, lat, res, erro in tentativas:
+                rl = res.resposta_llm if res else None
+                self.r.chamada(org, "classificacao", "intencao", metodo, lat, res is not None, agora, cid,
+                               conv["workflow"], metodo.removeprefix("llm:") if metodo.startswith("llm:") else None,
+                               resultado={"intencao": res.intencao, "confianca": res.confianca,
+                                          "flags": res.flags} if res else {},
+                               tokens_entrada=rl.tokens_entrada if rl else None, tokens_saida=rl.tokens_saida if rl else None,
+                               custo_usd=rl.metricas()["custo_usd"] if rl else None if erro else "0", erro=erro)
         guardado = texto if not c.flags.get("dado_saude") else "[mensagem com possível dado de saúde: texto não guardado]"
         with self.e.loja.transacao():
-            mid = self.r.mensagem(cid, "cliente", u.usuario_id, guardado, agora, c.intencao, c.confianca, c.flags,
-                                  {"metodo": c.metodo}, redigida=bool(c.flags.get("dado_saude")))
+            self.r.mensagem(cid, "cliente", u.usuario_id, guardado, agora, c.intencao, c.confianca, c.flags,
+                            {"metodo": c.metodo, **({"turno": turno} if turno else {})},
+                            redigida=bool(c.flags.get("dado_saude")))
             if conv["cadeia"]:
                 self.r.trilha(org, conv["cadeia"], "cliente_respondeu", f"O RH respondeu ({c.intencao})", u.usuario_id,
                               agora, f"conversa:{cid}", {"intencao": c.intencao, "confianca": c.confianca,
                                                          "metodo": c.metodo, "flags": c.flags})
-        self._despachar(u, conv, c, texto)
+        self._despachar(u, conv, c, texto, remoto)
         return {"conversa": self.conversa(u, cid), "classificacao": {"intencao": c.intencao, "confianca": c.confianca,
                                                                      "metodo": c.metodo, "flags": c.flags}}
 
-    def _despachar(self, u: Usuario, conv: dict, c: Classificacao, texto: str) -> None:
+    def _turno_remoto(self, org: str, cid: str, conv: dict, texto: str):
+        """Pede o turno ao Runtime. Devolve None (e registra) se ele não responder: o turno segue local."""
+        from .executor_agente import AgentCoreIndisponivel
+        agora = self.e.agora()
+        pedido = {"versao": VERSAO_CONTRATO, "org": org, "conversa": cid, "texto": texto, "agora": agora.isoformat(),
+                  "workflow": conv["workflow"], "personalizar": True,
+                  "bilhete": self.bilhetes.emitir(org, cid, agora) if self.bilhetes else None}
+        if (conv["ref"] or "").startswith("lote:"):
+            pedido["lote_conversa"] = conv["ref"].removeprefix("lote:")
+        try:
+            t = self.executor.turno(pedido, texto)
+        except AgentCoreIndisponivel as ex:
+            self.r.chamada(org, "classificacao", "turno", "aws_agentcore:runtime", 0, False, agora, cid,
+                           conv["workflow"], erro=str(ex)[:200])
+            return None
+        c = t.classificacao
+        self.r.chamada(org, "classificacao", "turno", "aws_agentcore:runtime", t.latencia_ms, True, agora, cid,
+                       conv["workflow"], resultado={"intencao": c.intencao, "confianca": c.confianca, "flags": c.flags,
+                                                    "metodo_remoto": c.metodo, "latencia_runtime_ms": t.latencia_runtime_ms})
+        for f in t.ferramentas:
+            self.r.chamada(org, "ferramenta", f["nome"], "aws_agentcore:gateway", float(f.get("latencia_ms", 0)),
+                           bool(f["ok"]), agora, cid, "aws_agentcore", entrada=f.get("entrada", {}),
+                           erro=None if f["ok"] else str(f.get("erro", "erro"))[:80])
+        for u in t.llm:
+            self.r.chamada(org, "classificacao" if u["uso"] == "classificacao" else "redacao", u["uso"],
+                           f"aws_agentcore:llm:{u.get('modelo', '?')}", float(u.get("latencia_ms", 0)),
+                           bool(u.get("ok", True)), agora, cid, "aws_agentcore", u.get("modelo"),
+                           tokens_entrada=u.get("tokens_entrada"), tokens_saida=u.get("tokens_saida"),
+                           custo_usd=u.get("custo_usd"), erro=u.get("erro"),
+                           resultado=(t.rascunho or {}).get("verificacao_no_runtime") if u["uso"] == "redacao" else {})
+        return t
+
+    def _despachar(self, u: Usuario, conv: dict, c: Classificacao, texto: str, remoto: Any = None) -> None:
         org, cid, agora = conv["org_id"], conv["id"], self.e.agora()
         if c.flags.get("dado_saude"):
             return self._handoff(conv, "handoff_saude", "Mensagem com possível dado de saúde")
@@ -532,8 +560,8 @@ class Agente:
                 self.r.status_conversa(cid, "aguardando_operacao", agora)
                 self._dizer(org, cid, "contestacao_recebida", {}, conv["workflow"] or "W8")
             return
-        if c.intencao == "duvida_cobranca":
-            return self.w10_explicar(conv, texto)
+        if c.intencao in CONSULTAS:
+            return self.w10_explicar(conv, texto, remoto, c.intencao)
         return self._handoff(conv, "handoff", f"Mensagem fora do fluxo ({c.intencao})")
 
     def _handoff(self, conv: dict, tpl: str, titulo: str) -> None:
@@ -567,40 +595,34 @@ class Agente:
                           AGENTE, agora, f"proposta:{pid}", {"proposta": pid, "impacto": s.dados["impacto"]})
             self._dizer(org, cid, "envio_errado_recebido", s.fatos, "W2", {"proposta": pid})
 
-    def w10_explicar(self, conv: dict, texto: str) -> None:
-        """W10: pergunta sobre cobrança → ferramentas → resposta verificada (LLM só reescreve o tom)."""
+    def w10_explicar(self, conv, texto, remoto=None, intencao="duvida_cobranca") -> None:
         org, cid = conv["org_id"], conv["id"]
-        comp = _competencia_no_texto(texto, self.e.agora()) or self._ultima_competencia(org)
-        nums = [int(x.replace(".", "")) for x in re.findall(r"\b\d{1,3}(?:\.\d{3})+\b|\b\d{2,6}\b", texto)
-                if not re.fullmatch(r"20\d\d", x)]
-        try:
-            prev = self.f.explicar_contagem(org, comp, None)
-            cobradas = prev.dados["vidas_cobradas"]
-            cliente = next((n for n in nums if n != cobradas), None)
-            s = self._ferramenta(org, "explicar_contagem", lambda: self.f.explicar_contagem(org, comp, cliente),
-                                 {"competencia": comp, "contagem_cliente": cliente}, cid, "W10")
-        except NaoEncontrado:
-            s = self._ferramenta(org, "previa", lambda: self.f.previa(org), {}, cid, "W10")
-            with self.e.loja.transacao():
-                self._dizer(org, cid, "previa_atual", {k: v for k, v in s.fatos.items() if "_" not in k}, "W10")
-                self.r.status_conversa(cid, "aberta", self.e.agora())
-            return
-        txt, obrig = tpl_explicacao(s.dados, s.fatos)
-        texto_final, meta = self._redigir(org, txt, obrig, s.fatos, cid, "W10", personalizar=True, relacoes=s.relacoes)
+
+        def chamar(nome, args):
+            fn = getattr(self.f, nome)  # nome vem do conjunto fechado em consultar
+            s = self._ferramenta(org, nome, lambda: fn(org, **args), args, cid, "W10")
+            return saida_json(s.dados, s.fatos, s.relacoes)
+
+        lid = conv["ref"].removeprefix("lote:") if (conv["ref"] or "").startswith("lote:") else None
+        nome, args, dados, fatos, relacoes, txt, obrig = consultar(intencao, texto, self.e.agora(), chamar, lid)
+        r = remoto.rascunho if remoto else None
+        valido = r and r["chave"] == "explicacao" and r["entrada"] == args and "vidas_cobradas" in dados
+        texto_final, meta = self._redigir(org, txt, obrig, fatos, cid, "W10",
+                                          personalizar=remoto is None and "vidas_cobradas" in dados, relacoes=relacoes,
+                                          remoto=(r["texto"], r["metodo"]) if valido else None)
+        if remoto and r and (valido or "vidas_cobradas" not in dados):
+            if r.get("motivo") != "aceito" or meta["redacao"] != "template":
+                meta["motivo_redacao"] = r.get("motivo", meta["motivo_redacao"])
         acoes = []
-        if s.dados["comunicadas_depois_da_contagem"]["saidas_antes_do_corte"]:
-            acoes.append({"tipo": "abrir_contestacao", "ref": s.dados["ref_nota"],
+        if dados.get("comunicadas_depois_da_contagem", {}).get("saidas_antes_do_corte"):
+            acoes.append({"tipo": "abrir_contestacao", "ref": dados["ref_nota"],
                           "descricao": "Abrir contestação da diferença para a operação avaliar"})
         with self.e.loja.transacao():
             self.r.mensagem(cid, "agente", AGENTE, texto_final, self.e.agora(),
-                            dados={**meta, "ferramentas": ["explicar_contagem"], "refs": [s.dados["ref_calculo"],
-                                                                                         s.dados["ref_nota"]],
+                            dados={**meta, "ferramentas": [nome], "refs": sorted({f.fonte for f in fatos.values()}),
                                    "acoes_sugeridas": acoes})
-            self.r.status_conversa(cid, "aberta", self.e.agora())
-
-    def _ultima_competencia(self, org: str) -> str:
-        cli = {c.cliente for c in self.e.contratos_da_org(org)}
-        return max(n["competencia"] for n in self.e.notas if n["cliente"] in cli)
+            if conv["workflow"] != "W2":
+                self.r.status_conversa(cid, "aberta", self.e.agora())
 
     # ---------------------------------------------------------------- operação responde
     def responder(self, u: Usuario, cid: str, texto: str, encerrar: bool = False) -> dict:
@@ -819,16 +841,3 @@ class Agente:
             for t in out:
                 t.pop("autor")
         return out
-
-
-def _competencia_no_texto(texto: str, agora: datetime) -> str | None:
-    from billing.operacao.classificador import normalizar
-    n = normalizar(texto)
-    m = re.search(r"\b(0?[1-9]|1[0-2])/(20\d\d)\b", n)
-    if m:
-        return f"{m.group(2)}-{int(m.group(1)):02d}"
-    for nome, mes in MESES.items():
-        if re.search(rf"\b{nome}\b", n):
-            a = agora.year if mes <= agora.month else agora.year - 1
-            return f"{a}-{mes:02d}"
-    return None

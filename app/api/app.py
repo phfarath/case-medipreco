@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,6 +39,10 @@ from billing.operacao.llm import cliente_do_ambiente
 
 from .agendador import Agendador
 from .agente import Agente
+from .executor_agente import executor_do_ambiente
+from .ferramentas_http import Bilhetes
+from .ferramentas_http import registrar as registrar_ferramentas
+from .portao import registrar as registrar_portao
 from .auth import TokenInvalido, Usuario, conferir, emitir
 from .ingestao import PlanilhaInvalida
 from .servicos import Estado
@@ -141,7 +146,12 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
     est = estado or Estado(**kw)
     # D4: o agente operacional vive junto do estado. LLM só se houver chave no ambiente; sem chave, tudo funciona
     # com templates (a redação por LLM é opcional e verificada).
-    ag = getattr(est, "agente", None) or Agente(est, llm=cliente_do_ambiente())
+    # D6: MEDIPRECO_MODO_AGENTE=aws_agentcore manda o turno ao AgentCore Runtime (com volta para o local se ele
+    # falhar); o padrão `local` é o comportamento do D5, sem nenhuma dependência de AWS.
+    bilhetes = Bilhetes()
+    ag = getattr(est, "agente", None) or Agente(est, llm=cliente_do_ambiente(), executor=executor_do_ambiente(),
+                                                 bilhetes=bilhetes)
+    bilhetes = ag.bilhetes or bilhetes
     est.agente = ag
     # Revisão do D4, ponto 3: o relógio do agente roda sozinho (api/agendador.py). Nos testes fica desligado.
     if agendador_segundos is None:
@@ -180,6 +190,16 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
     app.add_exception_handler(sqlite3.IntegrityError, _handler(409))
     app.add_exception_handler(VazamentoNaSaida, _handler(500))
 
+    # ---------------- D6: ferramentas de leitura para o AgentCore Gateway (só com MEDIPRECO_CHAVE_FERRAMENTAS) ----
+    app.state.ferramentas_gateway = registrar_ferramentas(app, est, ag, bilhetes)
+
+    # ---------------- D6: portão da demo publicada (só com MEDIPRECO_PORTAO_SENHA) e verificação de saúde ----------
+    app.state.portao = registrar_portao(app)
+
+    @app.get("/api/saude", include_in_schema=False)
+    def saude():
+        return {"ok": True}
+
     # ---------------- identidade ----------------
     def usuario(authorization: str = Header(default="")) -> tuple[Usuario, str]:
         if not authorization.startswith("Bearer "):
@@ -210,6 +230,17 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
             raise HTTPException(404, "não encontrado")
         return us
 
+    # D6: no modo aws_agentcore uma mensagem do RH espera a rede (Runtime -> Gateway -> /api/ferramentas desta mesma
+    # API). Rodar a escrita dentro do laço de eventos travaria o próprio pedido de ferramenta (achado no teste de
+    # contrato com processos reais). Então, só nesse modo, a escrita vai para uma thread; a trava mantém as
+    # escritas uma de cada vez, como eram quando todas rodavam no laço. No modo local nada muda.
+    trava_escrita = asyncio.Lock()
+    agendador.trava = trava_escrita
+
+    async def _rodar(faz):
+        async with trava_escrita:
+            return await run_in_threadpool(faz) if ag.executor is not None else faz()
+
     async def idempotente(request: Request, u: Usuario, chave: str | None, faz, h: str | None = None) -> JSONResponse:
         if not chave or len(chave) > 200:
             raise HTTPException(400, "escrita sem cabeçalho Idempotency-Key")
@@ -220,7 +251,7 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
         if situacao == "repetida":
             return JSONResponse(antes[1], status_code=antes[0], headers={"Idempotent-Replay": "true"})
         try:
-            status, resp = faz()
+            status, resp = await _rodar(faz)
         except BaseException:
             est.loja.liberar(u.usuario_id, rota, chave)      # sem efeito: a chave pode ser usada de novo
             raise
@@ -353,6 +384,9 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
     @app.get("/api/ref/{ref:path}")
     def resolver(ref: str, limite: int = 50, deslocamento: int = 0, us=Depends(usuario)):
         out = _json(est.visao(us[0], us[1]).resolver(ref, min(max(limite, 1), 200), max(deslocamento, 0)))
+        if "R_corte" in out:
+            linha = next(l for l in est.conciliacao.linhas if l.ref == ref)
+            out["quantidades"] = est.quantidades_conciliadas(linha)
         return out if us[0].interno else _sem_internos(out)
 
     @app.get("/api/caminho/{ref:path}")
@@ -651,6 +685,9 @@ def criar_app(estado: Estado | None = None, agendador_segundos: float | None = N
         rs = [r for r in ag.r.todos("SELECT * FROM agente_chamada ORDER BY id DESC") if r["org_id"] in us[0].atende]
         for r in rs[:limite]:
             r["entrada"], r["resultado"] = json.loads(r["entrada"]), json.loads(r["resultado"])
+            if r["resultado"].get("tokens_indisponiveis"):
+                r["tokens_entrada"] = r["tokens_saida"] = None
+            r["custo_usd"] = r["custo_usd"] or None
         return rs[:limite]
 
     @app.post("/api/studio/agente/tick")

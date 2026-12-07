@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Medipreco D6 (API): FastAPI + portal num servico de conteiner do Lightsail (HTTPS pronto), repositorio ECR
+  da imagem e um usuario IAM que so pode chamar o Runtime do turno. Duas fases: sem ImagemApi cria so o
+  servico (para saber a URL que o Gateway vai chamar); com ImagemApi e RuntimeArn publica a API.
+
+Parameters:
+  ImagemApi:
+    Type: String
+    Default: ""
+    Description: URI da imagem da API no ECR (linux/amd64, com tag). Vazio = so cria o servico e o repositorio.
+  RuntimeArn:
+    Type: String
+    Default: ""
+    Description: ARN do Runtime do turno (saida da pilha AgentCore).
+  Potencia:
+    Type: String
+    Default: micro
+    AllowedValues: [nano, micro, small]
+    Description: micro = 1 GB, US$ 10/mes. A API medida aqui chegou a 300 MB de pico; nano (512 MB) fica no limite.
+  NomeSegredo:
+    Type: String
+    Default: medipreco/segredos
+
+Conditions:
+  Publicar: !And [!Not [!Equals [!Ref ImagemApi, ""]], !Not [!Equals [!Ref RuntimeArn, ""]]]
+
+Resources:
+  RepoApi:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: medipreco-api
+      EmptyOnDelete: true
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules": [{"rulePriority": 1, "description": "guarda so as 5 ultimas imagens",
+                      "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 5},
+                      "action": {"type": "expire"}}]}
+      RepositoryPolicyText:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LightsailPuxaAImagem
+            Effect: Allow
+            Principal:
+              AWS: !GetAtt Servico.PrivateRegistryAccess.EcrImagePullerRole.PrincipalArn
+            Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+      Tags:
+        - Key: projeto
+          Value: medipreco-d6
+
+  # Chamador do Runtime. O Lightsail nao da papel IAM ao conteiner, entao vai uma chave de acesso que so pode isto.
+  UsuarioApi:
+    Type: AWS::IAM::User
+    Condition: Publicar
+    Properties:
+      UserName: medipreco-api-host
+      Policies:
+        - PolicyName: so-o-turno
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: InvocarORuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: [!Ref RuntimeArn, !Sub "${RuntimeArn}/*"]
+
+  ChaveUsuarioApi:
+    Type: AWS::IAM::AccessKey
+    Condition: Publicar
+    Properties:
+      UserName: !Ref UsuarioApi
+
+  Servico:
+    Type: AWS::Lightsail::Container
+    Properties:
+      ServiceName: medipreco-api
+      Power: !Ref Potencia
+      Scale: 1
+      PrivateRegistryAccess:
+        EcrImagePullerRole:
+          IsActive: true
+      ContainerServiceDeployment: !If
+        - Publicar
+        - Containers:
+            - ContainerName: api
+              Image: !Ref ImagemApi
+              Ports:
+                - Port: "8000"
+                  Protocol: HTTP
+              Environment:
+                # dev: login por usuario de demonstracao (D3-1) e adaptadores simulados; o portao fecha a URL
+                - {Variable: MEDIPRECO_AMBIENTE, Value: dev}
+                - {Variable: MEDIPRECO_DADOS, Value: /tmp/medipreco}
+                - {Variable: MEDIPRECO_AGENDADOR_SEGUNDOS, Value: "60"}
+                - {Variable: MEDIPRECO_MODO_AGENTE, Value: aws_agentcore}
+                - {Variable: MEDIPRECO_AGENTCORE_RUNTIME_ARN, Value: !Ref RuntimeArn}
+                - {Variable: MEDIPRECO_AGENTCORE_TIMEOUT_S, Value: "10"}
+                - {Variable: AWS_REGION, Value: !Ref "AWS::Region"}
+                - {Variable: AWS_ACCESS_KEY_ID, Value: !Ref ChaveUsuarioApi}
+                - {Variable: AWS_SECRET_ACCESS_KEY, Value: !GetAtt ChaveUsuarioApi.SecretAccessKey}
+                - {Variable: MEDIPRECO_CHAVE_FERRAMENTAS,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:chave_ferramentas}}"}
+                - {Variable: MEDIPRECO_SEGREDO_BILHETE,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:segredo_bilhete}}"}
+                - {Variable: MEDIPRECO_SAL_OPACO,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:sal_opaco}}"}
+                - {Variable: MEDIPRECO_SEGREDO_SELO,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:segredo_selo}}"}
+                - {Variable: MEDIPRECO_SEGREDO_TOKENS,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:segredo_tokens}}"}
+                - {Variable: MEDIPRECO_PORTAO_SENHA,
+                   Value: !Sub "{{resolve:secretsmanager:${NomeSegredo}:SecretString:portao_senha}}"}
+          PublicEndpoint:
+            ContainerName: api
+            ContainerPort: 8000
+            HealthCheckConfig:
+              Path: /api/saude
+              IntervalSeconds: 30
+              TimeoutSeconds: 5
+              HealthyThreshold: 2
+              UnhealthyThreshold: 3
+              SuccessCodes: "200"
+        - !Ref "AWS::NoValue"
+      Tags:
+        - Key: projeto
+          Value: medipreco-d6
+
+Outputs:
+  Url:
+    Description: URL publica HTTPS (com barra no fim).
+    Value: !GetAtt Servico.Url
+  RepoApiUri:
+    Value: !GetAtt RepoApi.RepositoryUri

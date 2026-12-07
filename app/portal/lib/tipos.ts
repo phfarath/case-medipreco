@@ -30,7 +30,7 @@ export type Prazo = {
   fonte: string;
 };
 
-export type LinhaPrevia = { ref: string; item: string; quantidade: string; valor: Decimal; definitiva: boolean };
+export type LinhaPrevia = { ref: string; item: string; base_calculo: string; quantidade: string; valor: Decimal; definitiva: boolean };
 
 export type Hipotese = {
   parametro: string;
@@ -81,7 +81,7 @@ export type Previa = {
     definitivo: boolean;
     linhas: LinhaPrevia[];
   };
-  fechamento: Fechamento | null;
+  fechamento: Pick<Fechamento, "id" | "total"> | null;
   projecao_com_quarentena: {
     total: Decimal;
     diferenca: Decimal;
@@ -157,6 +157,8 @@ export type NotaLinha = {
   nota_id: string;
   competencia: string;
   data_emissao: string;
+  tomador: string;
+  base_calculo: string;
   item: string;
   quantidade: number;
   valor_unitario: number;
@@ -314,7 +316,7 @@ export type MensagemOperacao = MensagemCliente & {
   intencao: string | null;
   confianca: number | null;
   flags: Partial<Record<"injecao" | "dado_saude" | "ambigua", boolean>>;
-  dados: { afirmacoes?: Afirmacao[]; ferramentas?: string[]; redacao?: string; metodo?: string } | null;
+  dados: { afirmacoes?: Afirmacao[]; ferramentas?: string[]; redacao?: string; motivo_redacao?: string; metodo?: string } | null;
   redigida: number;
 };
 
@@ -405,14 +407,14 @@ export type MetricaTipo = {
   modelo: string | null;
   chamadas: number;
   falhas: number;
-  tokens_entrada: number;
-  tokens_saida: number;
-  custo_usd: Decimal;
+  tokens_entrada: number | null;
+  tokens_saida: number | null;
+  custo_usd: Decimal | null;
   latencia_p50_ms: number;
   latencia_p95_ms: number;
 };
 
-export type Metricas = { chamadas: number; por_tipo: MetricaTipo[]; custo_total_usd: Decimal; llm_chamadas: number };
+export type Metricas = { chamadas: number; por_tipo: MetricaTipo[]; custo_total_usd: Decimal | null; llm_chamadas: number };
 
 export type ChamadaAgente = {
   id: number;
@@ -425,9 +427,9 @@ export type ChamadaAgente = {
   modelo: string | null;
   entrada: Record<string, unknown>;
   resultado: Record<string, unknown> | null;
-  tokens_entrada: number;
-  tokens_saida: number;
-  custo_usd: Decimal;
+  tokens_entrada: number | null;
+  tokens_saida: number | null;
+  custo_usd: Decimal | null;
   latencia_ms: number;
   ok: number;
   erro: string | null;

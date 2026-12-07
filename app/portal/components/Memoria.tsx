@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, ApiErro, caminhoPath, PREFIXOS_REF, refPath, textoDoErro } from "@/lib/api";
+import { api, brl, conceito, ApiErro, caminhoPath, PREFIXOS_REF, refPath, textoDoErro, valorDoFato } from "@/lib/api";
 import type { Json } from "@/lib/tipos";
 
 /** Navegador da memória de cálculo: cada referência no objeto vira link, com trilha de volta. */
@@ -15,9 +15,11 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
   useEffect(() => {
     setObj(null);
     setErro(null);
+    let ativa = true;
     api<Json>(modo === "caminho" ? caminhoPath(atual) : refPath(atual))
-      .then(setObj)
-      .catch((e) => setErro(e instanceof ApiErro && e.status === 404 ? "Referência não encontrada para a sua empresa." : textoDoErro(e)));
+      .then(dados => { if (ativa) setObj(dados); })
+      .catch((e) => ativa && setErro(e instanceof ApiErro && e.status === 404 ? "Referência não encontrada para a sua empresa." : textoDoErro(e)));
+    return () => { ativa = false; };
   }, [atual, modo]);
 
   const ir = (ref: string) => {
@@ -25,8 +27,12 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
     setTrilha((t) => [...t, ref]);
   };
 
+  const linha = obj && typeof obj === "object" && !Array.isArray(obj) && "R_corte" in obj ? obj : null;
+  const q = linha?.quantidades;
+  const componentes = linha?.componentes;
+  const referenciaLinha = atual.startsWith("linha:");
   return (
-    <div className="painel memoria">
+    <div className={referenciaLinha ? "painel memoria memoria-linha" : "painel memoria"}>
       <div className="linha-acoes">
         <div className="trilha">
           {trilha.map((r, i) => (
@@ -44,9 +50,50 @@ export function Memoria({ inicial, aoFechar }: { inicial: string; aoFechar?: () 
       </div>
       {erro && <p className="erro">{erro}</p>}
       {obj === null && !erro && <p className="mudo" role="status">Carregando…</p>}
-      {obj !== null && <Arvore v={obj} ir={ir} />}
+      {linha ? <>
+        <h3>{String(linha.nota).replace("nota:", "")} · {String(linha.competencia).split("-").reverse().join("/")}</h3>
+        <dl className="valores">
+          {q && typeof q === "object" && !Array.isArray(q) && <>
+            <div className="valor"><dt>Quantidade cobrada</dt><dd>{String(q.cobradas)} {String(q.unidade)}</dd></div>
+            <div className="valor"><dt>Quantidade no corte</dt><dd>{String(q.no_corte)} {String(q.unidade)}</dd></div>
+            {q.unitario != null && <div className="valor"><dt>Preço por unidade</dt><dd>{brl(String(q.unitario))}</dd></div>}
+          </>}
+          <div className="valor"><dt>Valor cobrado</dt><dd>{brl(String(linha.cobrado))}</dd></div>
+          <div className="valor"><dt>Valor no corte</dt><dd>{brl(String(linha.R_corte))}</dd></div>
+        </dl>
+        {componentes && typeof componentes === "object" && !Array.isArray(componentes) &&
+          Object.entries({...componentes, na_emissao: linha.total_emissao, na_extracao: linha.total_hoje}).map(([k, v]) =>
+            <p key={k}>{conceito(k)} · {brl(Math.abs(Number(v)))} {Number(v) < 0 ? "a mais na nota" : Number(v) > 0 ? "a menos na nota" : ""}</p>)}
+        <details><summary>Detalhes técnicos e referências</summary><Arvore v={linha} ir={ir} /></details>
+      </> : referenciaLinha && obj && typeof obj === "object" && !Array.isArray(obj)
+        ? <ReferenciaLinha key={atual + modo} dados={obj} ir={ir} />
+        : obj !== null && <Arvore v={obj} ir={ir} />}
     </div>
   );
+}
+
+function ReferenciaLinha({ dados, ir }: { dados: Record<string, Json>; ir: (ref: string) => void }) {
+  const caminho = dados.tipo === "caminho";
+  const linha = caminho ? dados.linha : dados;
+  if (!linha || typeof linha !== "object" || Array.isArray(linha)) return <Arvore v={dados} ir={ir} />;
+
+  const secoes: Record<string, string> = {
+    passos: "Passos do cálculo", clausulas: "Cláusulas do contrato", parametros: "Parâmetros",
+    fundamentos: "Fundamentos da contagem", vidas: "Vidas e eventos",
+  };
+  const tecnicos = Object.fromEntries(Object.entries(linha).filter(([k]) => !(k in secoes)));
+  return <>
+    <h3 className="linha-item">{String(linha.item)}</h3>
+    <p className="linha-contexto">{String(linha.cliente)} · {valorDoFato(String(linha.competencia), "competencia")}</p>
+    <dl className="linha-totais">
+      <div><dt>Quantidade</dt><dd>{Number(linha.quantidade).toLocaleString("pt-BR")}{typeof linha.base_calculo === "string" && " " + linha.base_calculo}</dd></div>
+      <div><dt>Valor da linha</dt><dd>{brl(String(linha.valor))}</dd></div>
+    </dl>
+    {Object.entries(secoes).map(([k, titulo]) => dados[k] != null && (
+      <details key={k} className="linha-secao"><summary>{titulo}</summary><Arvore v={dados[k]} ir={ir} /></details>
+    ))}
+    <details className="linha-secao"><summary>Dados técnicos da linha</summary><Arvore v={tecnicos} ir={ir} /></details>
+  </>;
 }
 
 function Arvore({ v, ir, nivel = 0 }: { v: Json | undefined; ir: (r: string) => void; nivel?: number }) {

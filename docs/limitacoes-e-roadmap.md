@@ -16,6 +16,8 @@ O MVP prova a ideia ponta a ponta com os dados do kit. Esta página diz o que el
 
 ## Limitações técnicas conhecidas
 
+**Demo publicada.** O PH verificou a integração com o AgentCore e o Haiku 4.5 via Bedrock e a recusa de identidades não autorizadas em ENFORCE. Identificação do modelo e métricas corrigidas valem para chamadas novas. Não foi medida a qualidade média do modelo nas conversas de produção. Os dois SQLite ainda estão no disco temporário do Railway. A proposta de volume, backup e reset requer aprovação. [Procedimento](../infra/README.md)
+
 **Dados e concorrência.** SQLite com uma conexão compartilhada (`check_same_thread=False`) e transações `BEGIN IMMEDIATE`. Funciona para um processo e o volume do MVP; com vários workers ou carga alta, trocar por Postgres. O isolamento por empresa é feito na aplicação (toda leitura passa pelo escopo), não por política no banco.
 
 **Agendador.** Uma tarefa asyncio na API, ou cron chamando `python -m api.agendador --uma-vez`. Não tem reprocessamento com espera crescente nem fila. Se um tick passar de 5 minutos, o arrendamento expira e outro processo pode começar; a chave única por efeito ainda impede mensagem duplicada.

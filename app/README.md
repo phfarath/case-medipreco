@@ -1,15 +1,6 @@
 # Billing Medipreço: base, motor, memória de cálculo, conciliação, fechamentos, ajustes, API, portal e agente operacional
 
-Protótipo do plano do `refinamento-v2.md` (seção 10). Para rodar, veja o `README.md` da raiz; aqui está o mapa do código. Python 3.12+, Pydantic 2, pytest, FastAPI; portal em Next.js/TypeScript. Regras e valores são código; o agente (D4) só lê por ferramentas e prepara propostas que pessoas aprovam. Funciona sem chave de LLM.
-
-```bash
-cd app
-pip install -r requirements.txt
-python3 -m pytest -q        # 884 testes, cerca de 1 min
-python3 rodar_d1.py         # gera ../saidas/d1_motor.txt
-python3 rodar_d2.py         # gera ../saidas/d2_*.txt e confere com os scripts 06 e 07 (sai com erro se divergir)
-python3 -m bench.rodar_bench  # D4: benchmark de intenção, gera bench/resultado.md e .json
-```
+Protótipo do plano do `refinamento-v2.md` (seção 10). Este documento descreve o código e as rotas. Para instalar as dependências, abrir a demo e reproduzir os testes, siga o [guia de execução local](../docs/execucao-local.md).
 
 ## O que tem aqui
 
@@ -75,16 +66,9 @@ Uma referência de outra organização dá `RefDesconhecida`, igual a uma que n�
 
 ## API e portal (D3)
 
-```bash
-cd app/portal && npm ci && npm run build && cd ..   # opcional: gera portal/out, servido em /
-uvicorn api.app:app                                 # http://127.0.0.1:8000 (MEDIPRECO_AMBIENTE=dev por padrão)
-```
-
-Sem o build, a API funciona sozinha (documentação em `/docs`). O estado do workspace fica em `dados/workspace/` (fora do git).
-
 Usuários de demonstração (login só fora de produção): `rh.aurora`, `fin.aurora` e o mesmo para `bravo`, `cedro`, `delta`, `estrela`, `faro`; `op.ana` (operação, todas as empresas), `op.caio` (operação, só Aurora e Bravo), `aprov.bia` (aprovação).
 
-Jornada do RH: entrar como `rh.aurora`, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em Início. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
+No portal, **Entrar** abre o RH Delta. Use o menu de perfil para trocar de conta. Para percorrer a jornada da Aurora, selecione **RH Aurora Logística**, enviar uma planilha em Movimentações (colunas `pessoa_id;tipo_pessoa;titular_id;cnpj;tipo_evento;plano;data_informada`), ver o resumo e as rejeições, corrigir uma linha pela pendência e ver a prévia do mês mudar em **Visão geral**. Em seguida, como `op.ana` e `aprov.bia`, propor e aprovar o fechamento e o retroativo no Studio.
 
 | Rota | O que faz |
 |---|---|
@@ -119,12 +103,19 @@ Quem chama o relógio do agente (`api/agendador.py`): uma tarefa dentro da API a
 
 Demonstração da Delta: `rh.delta` envia um arquivo de 600 entradas novas com datas antigas; o lote vai para quarentena e a prévia mostra o apurado e a projeção separados; o agente escreve em Conversas; o RH responde que mandou errado; `op.ana` pede a aprovação em Operações; `aprov.bia` aprova; a prévia é recalculada e "Ver o que aconteceu" mostra o rastro. Demonstração da Aurora: `rh.aurora` abre uma conversa perguntando por que a nota de outubro veio com 737 vidas se tem 718.
 
-### Teste no navegador
+O [guia de execução local](../docs/execucao-local.md#4-reproduzir-os-fluxos-no-chromium) explica como executar o roteiro E2E com uma base limpa e onde encontrar os resultados.
 
-`portal/e2e/roteiro.mjs` percorre os fluxos da Delta e da Aurora, o Studio, o simulador, o fechamento, o agendador e o celular (13 passos), conferindo texto na tela e tirando capturas. Roda no GitHub Actions a cada push (artefato `evidencias-ci`). Numa máquina com acesso:
+## AgentCore (D6)
 
-```bash
-cd app/portal && npm ci && npm run build && cd ..
-MEDIPRECO_DADOS=$(mktemp -d) MEDIPRECO_AMBIENTE=dev uvicorn api.app:app --port 8000 &
-cd portal/e2e && npm ci && npx playwright install chromium && node roteiro.mjs   # capturas em portal/e2e/screenshots/
-```
+A publicação usa o portal e a API no Railway e o Runtime, Gateway, Identity e Bedrock na AWS. O passo a passo atual está no [guia híbrido](../infra/README.md).
+
+| Arquivo | O que faz |
+|---|---|
+| `api/turno.py` | Turno sem estado (classificar, escolher ferramentas pela intenção, redigir com marcadores), importado pelo contêiner do Runtime sem levar o Billing Core |
+| `api/ferramentas_http.py` | `POST /api/ferramentas/*` (4 leituras) e o OpenAPI do alvo do Gateway; só existem com `MEDIPRECO_CHAVE_FERRAMENTAS`; exigem chave e bilhete HMAC do turno |
+| `api/executor_agente.py` | Modo `aws_agentcore`: manda o turno ao Runtime, confere a volta e cai para o local em falha (disjuntor) |
+| `api/portao.py` | Portão com senha da demo publicada (`MEDIPRECO_PORTAO_SENHA`) |
+| `agentcore/` | Contêiner do Runtime (`servidor.py`, `Dockerfile`), cliente MCP do Gateway, Gateway falso, teste de contrato e verificação pós-deploy (`integracao.py`) |
+| `api.Dockerfile` | Imagem da API publicada (portal + FastAPI + SQLite) |
+
+Deploy, custos e teardown: [`../infra/README.md`](../infra/README.md).

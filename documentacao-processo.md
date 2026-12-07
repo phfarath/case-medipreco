@@ -1207,3 +1207,354 @@ Só pesquisa e proposta: nenhum recurso provisionado, nenhuma conta ou credencia
 ## Onde a IA ajudou e onde o código decidiu
 
 A IA leu a documentação e as páginas de preço (por agentes de leitura, cada página com data), fez as contas dos cenários a partir dos preços lidos, mapeou o código atual do agente e escreveu a proposta e este registro. Onde a página oficial não mostrou o dado (preço do Haiku no Bedrock, acesso do plano gratuito), a proposta diz "não confirmado".
+
+---
+
+# Etapa D6, implementação (06/12/2026): AgentCore na AWS, pronto para o deploy
+
+## Prompt 12 do PH (06/12/2026 14:16 BRT, na íntegra)
+
+> Pode seguir com o D6, abri minha Amazon e descobri que ainda tenho 100 dólares lá, então a ideia de usar a infra da AWS tá de pé, pode implementar ela, volte aqui depois que finalizado pra eu checar
+
+## O que foi feito
+
+Tudo na branch `feat/d6-agentcore`; `main` não mudou. **Nenhum recurso foi criado na AWS** e nenhuma credencial foi gerada: o prompt 11 pede custo e mudanças antes de provisionar, então a infra fica pronta para o PH rodar depois de conferir o custo.
+
+1. **Código do modo `aws_agentcore`** (6 commits, descritos em cada mensagem): o turno sem estado saiu para `api/turno.py`; contêiner do Runtime (`agentcore/`) com cliente MCP mínimo; quatro rotas de ferramentas de leitura para o Gateway, com chave e bilhete HMAC; executor com disjuntor e volta para o local; cliente opcional do Bedrock; 23 testes da cadeia sem AWS.
+2. **Portão da demo** (`api/portao.py`): senha opcional, Basic nas páginas e cookie HMAC nas chamadas da API; `/api/saude` para a verificação de saúde da hospedagem.
+3. **Infra como código** (`infra/cloudformation/`): `base.yaml` (ECR do turno e orçamento), `agentcore.yaml` (Runtime, Gateway IAM, alvo OpenAPI, chave no Identity, motor de Policy e política Cedar, papéis) e `api.yaml` (serviço de contêiner do Lightsail, ECR da API, usuário IAM só com `InvokeAgentRuntime`).
+4. **Scripts** (`infra/scripts/00` a `07` e `99-teardown`): cada um que cria algo mostra o que cria e quanto custa e só segue com `sim`; o `00` só lê; o teardown apaga tudo.
+5. **Imagem da API** (`app/api.Dockerfile`): portal estático + FastAPI + SQLite, AMD64.
+6. **`agentcore/integracao.py`**: verificação depois do deploy (contrato pela URL pública, Gateway recusa sem IAM, Policy barra quem não é o Runtime).
+7. **CI**: job `contrato-agentcore` constrói as duas imagens e roda o contrato com um Gateway falso; job `infra-lint` roda `cfn-lint` e `shellcheck`. Sem credencial da AWS.
+8. Runbook em [`infra/README.md`](infra/README.md).
+
+## Fatos, hipóteses e decisões
+
+**FATOS (verificados aqui)**
+- 914 testes passam: os 884 de antes, sem alteração, mais 30 do D6 (23 da cadeia, 3 do portão, 4 que conferem a infra contra o código: OpenAPI inline igual ao gerado, ações Cedar iguais às ferramentas do executor, variáveis e segredos que o código lê).
+- Teste de contrato com processos reais: turno remoto em 161 a 184 ms, ferramentas passando pelo Gateway falso, resposta da Aurora igual ao modo local. Rodado também com as duas imagens Docker construídas de verdade.
+- Achado 1 (corrigido): no modo `aws_agentcore` a API travava esperando a própria rota de ferramentas (o turno remoto chama de volta a mesma FastAPI). A escrita da mensagem passou a rodar em thread.
+- Achado 2 (corrigido): a imagem da API, sem `MEDIPRECO_DADOS`, tentava gravar em `/srv/app/dados` e caía por permissão. A imagem agora usa `/tmp/medipreco` por padrão.
+- Pico de memória da API medido: 302 MB. Por isso o Lightsail micro (1 GB) e não o nano (512 MB).
+- Os três modelos passam no `cfn-lint` com os esquemas de `sa-east-1`; os scripts passam no `shellcheck`; os scripts 01 e 03 foram rodados com um `aws` simulado e geraram os comandos esperados.
+
+**HIPÓTESES / NÃO CONFIRMADO (o passo 0 confere parte delas)**
+- Serviço de contêiner do Lightsail em São Paulo e com o mesmo preço da tabela global.
+- Se os créditos da conta do PH cobrem Lightsail e AgentCore.
+- Claude no Bedrock em São Paulo e o id do perfil de inferência.
+- `GatewayUrl` já termina em `/mcp`; serviço `bedrock-agentcore` na assinatura SigV4 de entrada do Gateway.
+- Prefixo do segredo que o Identity cria para a chave de API.
+- Referência dinâmica do Secrets Manager dentro do `AWS::Lightsail::Container`.
+- Custo de US$ 11 a 13 por mês: conta nossa sobre preços de tabela e volume de demonstração.
+
+**DECISÕES**
+- D6-7: a demo publicada roda em `dev` atrás do portão, porque `producao` não tem login nem os adaptadores simulados de faturamento. Sem a senha ninguém vê dado pseudonimizado (LGPD).
+- D6-8: hospedagem no serviço de contêiner do Lightsail (micro), com o SQLite como está, em vez de ECS ou App Runner. Custo: o contêiner não assume papel IAM, então a API usa um usuário IAM com uma única permissão (`InvokeAgentRuntime` neste Runtime); a chave sai no teardown.
+- D6-9: Policy Cedar com o principal exato (papel do Runtime), as 4 ações listadas uma a uma e o Gateway exato; começa em LOG_ONLY e o passo 7 liga ENFORCE depois da verificação.
+- D6-10: pilha da API em duas fases (serviço vazio no passo 3, publicação no 5), porque o Gateway precisa da URL pública da API e a API precisa do ARN do Runtime.
+- D6-11: segredos gerados direto para o Secrets Manager, nunca em disco; o estado local (`infra/.estado`) guarda só ids e URLs. Limitação registrada: o Lightsail guarda as variáveis da publicação em texto puro.
+- D6-12: workflow de deploy com OIDC no GitHub fica como próximo passo opcional; o deploy é manual pelos scripts, com confirmação de custo em cada um.
+
+## Onde a IA ajudou e onde o código decidiu
+
+A IA escreveu o código, os modelos, os scripts, os testes e este registro, e leu os esquemas oficiais do CloudFormation (pelo `cfn-lint`) para cada propriedade. Os dois achados saíram de rodar a cadeia de verdade, não de leitura. O que só a conta da AWS responde está acima como não confirmado; nada foi criado na conta.
+
+# Etapa D6, revisão após a publicação (06/12/2026)
+
+## Prompt 13 do PH, na íntegra
+
+```text
+Vamos continuar o desenvolvimento por aqui do repositorio case-medipreco no meu github
+
+Antes de qualquer coisa, leia o README, a documentação do projeto, o documentacao-processo.md, as decisões arquiteturais e as implementações que fizemos até agora (D1 até D6). Estamos na branch feat/d6-agentcore.
+
+Quero que vc mantenha a mesma metodologia de desenvolvimento que estávamos utilizando antes, inclusive o tracking dos meus prompts, das decisões tomadas, justificativas, implementações, testes e evidências. Isso é importante porque todo esse processo faz parte da entrega do case.
+
+Contexto atual:
+
+Conseguimos fazer o deploy real da aplicação. Tivemos um problema de cota no Lightsail, então utilizamos o Railway para hospedar o frontend e a API, mantendo a infraestrutura agêntica na AWS.
+
+- FastAPI + Next.js no Railway
+- AgentCore Runtime na AWS
+- AgentCore Gateway com as 4 ferramentas MCP
+- AgentCore Identity
+- IAM com privilégio mínimo
+- Cedar Policy em ENFORCE
+- Claude Haiku 4.5 via Bedrock (o 5.5 não está liberado na minha conta)
+- Secrets Manager
+- CloudWatch
+
+Os testes do 06-verificar.sh passaram com a infraestrutura real, inclusive o bloqueio de identidades não autorizadas pela Policy.
+
+URL da aplicação: https://case-medipreco-production.up.railway.app
+
+Fiz alguns testes manuais e encontrei alguns problemas que gostaria de corrigir.
+
+1. Qualidade do agente e entendimento das intenções
+
+O agente está encaminhando perguntas extremamente simples para a operação humana, mesmo quando temos ferramentas capazes de responder.
+
+Exemplos reais que testei:
+
+- Qual é a prévia da minha próxima fatura?
+- Quais pendências estão bloqueando meu fechamento?
+- Qual é a situação do arquivo que enviei?
+
+Testei em novas conversas e com clientes diferentes. O problema persiste.
+
+Pelo que vimos, o classificador está muito dependente das expressões predefinidas e o roteamento não está aproveitando todas as ferramentas que já existem no Gateway.
+
+Quero que vc investigue isso e melhore o entendimento das intenções e a seleção das ferramentas existentes.
+
+Não quero simplesmente adicionar regex para as frases exatas que testei. Precisa funcionar com variações naturais das perguntas também.
+
+Ao mesmo tempo, preserve as decisões que tomamos sobre segurança, classificação determinística quando possível, validação das respostas, minimização dos dados enviados ao LLM e encaminhamento humano quando realmente necessário.
+
+Não quero transformar isso em um agente genérico que pode fazer qualquer coisa.
+
+**2. Problema com a Bravo Tecnologia**
+
+Perguntei:
+
+"Por que a nota NF-01187 cobrou 499 titulares se temos apenas 332 titulares?"
+
+O agente respondeu sobre a prévia de dezembro, com 361 vidas e R$ 5.415,00.
+
+Ou seja, respondeu uma coisa completamente diferente daquilo que perguntei.
+
+Na conciliação encontrei a nota e os valores corretos:
+
+- 499 titulares cobrados
+- 332 titulares corretos no corte
+- R$ 15 por titular
+- R$ 7.485 cobrados
+- R$ 4.980 como valor correto no corte
+- R$ 2.505 de erro de execução
+- R$ 2.490 de diferença total na emissão
+- R$ 2.475 de diferença considerando os dados conhecidos atualmente
+
+Quero que o agente consiga consultar e explicar uma nota histórica específica, respeitando o escopo da empresa autenticada.
+
+Não pode responder sobre a competência atual quando a pergunta claramente é sobre outra nota ou competência.
+
+Veja a maneira mais simples de aproveitar os dados e as ferramentas existentes para resolver isso. Se realmente precisar adaptar uma ferramenta ou seu contrato, justifique.
+
+Também não quero que vc faça uma solução específica para a Bravo. Ela precisa funcionar para os demais contratos.
+
+**3. Utilização real do LLM**
+
+Apesar de termos o AgentCore funcionando e o Haiku 4.5 respondendo pelo Bedrock, nas conversas ainda vejo muitas respostas por template, sem IA.
+
+Quero entender se isso está acontecendo porque:
+
+- O LLM não está sendo chamado;
+- A chamada está falhando;
+- O verificador está rejeitando o texto;
+- A personalização não está habilitada;
+- Ou simplesmente o fluxo não precisa do LLM.
+
+Não quero forçar o uso de IA onde não precisa. Só quero garantir que estamos utilizando corretamente quando agrega valor.
+
+Também identificamos que o cliente Bedrock pode estar registrando o modelo lógico Haiku 5.5 mesmo utilizando o Haiku 4.5. Corrija isso, incluindo a identificação do modelo, tokens, latência e estimativa de custo, sem inventar valores ou métricas.
+
+Preserve o fallback determinístico.
+
+**4. Micro ajustes de UI**
+
+A interface está funcional, mas algumas coisas estão muito técnicas para o usuário final.
+
+Na memória de cálculo da Bravo, por exemplo, aparecem campos como:
+
+P, R_corte, R_emis, R_hoje, E_exec, D_metodo, D_janela, D_retro.
+
+Eu consegui encontrar os valores, mas não consegui visualizar facilmente quantos titulares foram cobrados e quantos deveriam ter sido cobrados.
+
+Quero uma apresentação mais humana, com os principais resultados primeiro, nomes compreensíveis, unidades corretas e valores formatados.
+
+Os detalhes técnicos devem continuar acessíveis para auditoria, mas não precisam ser a primeira coisa que o usuário vê.
+
+A mesma coisa na tabela "de onde vem cada número" das conversas. Hoje mostramos marcador, conceito, valor e fonte, com nomes de variáveis internas e referências gigantes que chegam a quebrar o layout.
+
+Quero melhorar:
+
+- Nomes dos conceitos em português natural;
+- Formatação de dinheiro, datas e quantidades;
+- Legibilidade das fontes;
+- Links e referências longas;
+- Responsividade das tabelas;
+- Feedback de carregamento durante as chamadas do agente.
+
+São micro ajustes. Não quero redesign completo, trocar framework, adicionar biblioteca de componentes ou mudar a identidade visual inteira.
+
+**5. O que já funcionou e não quero que seja alterado desnecessariamente**
+
+Testei manualmente o fluxo da Delta:
+
+- Upload de 600 movimentações;
+- Detecção de anomalias;
+- Quarentena;
+- Apurado de R$ 48.760;
+- Projeção de R$ 49.284;
+- Conversa proativa do agente;
+- Confirmação do RH de que o arquivo estava errado;
+- Solicitação de aprovação pela Ana;
+- Aprovação pela Bia;
+- Remoção da projeção e preservação do apurado.
+
+Funcionou muito bem, gostei bastante desse fluxo.
+
+O simulador comercial também funcionou corretamente, inclusive o degrau da cobrança por volume.
+
+A explicação da Aurora sobre as 737 vs 718 vidas também funcionou.
+
+Preserve tudo isso e garanta que as correções não gerem regressões.
+
+**6. Documentação e infraestrutura**
+
+Precisamos atualizar a documentação para refletir o que realmente foi feito no deploy.
+
+O Railway substituiu o Lightsail, mas toda a infraestrutura agêntica continua na AWS.
+
+Documente o deploy híbrido, as evidências dos testes reais, o problema de cota que tivemos, a troca do Haiku 5.5 pelo 4.5 e as limitações atuais.
+
+Veja também os ajustes mínimos necessários para tornar o deploy híbrido reproduzível e o teardown correto, inclusive o usuário IAM medipreco-railway-host.
+
+Não recrie recursos AWS existentes, não faça deploy automaticamente, não apague a base publicada e não exponha segredos.
+
+O SQLite publicado ainda está em armazenamento temporário. Avalie uma solução simples de persistência e um procedimento de reset da demo, mas não execute nenhuma migração ou exclusão de dados sem falar comigo antes.
+
+**7. Testes e metodologia**
+
+Quero que vc:
+
+- Investigue as causas antes de implementar;
+- Apresente um plano curto de correção;
+- Implemente as correções mínimas necessárias;
+- Adicione testes de regressão para os problemas encontrados e variações naturais das perguntas;
+- Teste o modo local e o contrato do AgentCore;
+- Preserve os testes existentes e os fluxos financeiros;
+- Atualize o roteiro de demonstração;
+- Continue registrando meus prompts na íntegra no documentacao-processo.md, assim como as decisões, hipóteses e evidências;
+- Faça commits atômicos seguindo o padrão que já utilizamos.
+
+No final me entregue um resumo do que foi corrigido, arquivos alterados, resultados reais dos testes, limitações restantes e os comandos que vou precisar executar para publicar as mudanças na AWS e no Railway.
+
+**IMPORTANTE: NAO QUERO OVERENGINEERING.**
+
+Estamos na etapa final do case. Não quero novos agentes, novos bancos, novas camadas de abstração, frameworks ou funcionalidades que não foram solicitadas.
+
+Quero melhorar a qualidade daquilo que já construímos, deixar o agente realmente útil, melhorar a apresentação das informações e garantir que os fluxos funcionem de ponta a ponta.
+
+Priorize simplicidade, qualidade, auditabilidade e experiência do usuário. Não altere o Billing Core sem uma justificativa concreta.
+
+Pode começar.
+```
+
+## Complemento do PH sobre o deploy, na íntegra
+
+> Fiz na mão essas mudanças, tudo manual para garantir, entao nao tenho mesmo esses scripts
+
+## Investigação e plano
+
+Base examinada: `phfarath/case-medipreco`, branch `feat/d6-agentcore`, commit `cecb9a9`. O histórico remoto terminava nos ajustes de CI. O PH confirmou que a diferença entre os scripts dessa revisão e o ambiente publicado resultou de configuração manual.
+
+1. O classificador tinha uma única intenção de leitura de cobrança. O Runtime buscava somente a explicação por foto do dia e, em caso de 404, a prévia. Os demais caminhos de conversa não consultavam os outros tipos de informação. Plano: usar os quatro nomes de ferramenta já autorizados e testar intenção, argumento e resposta nos dois modos.
+2. W10 extraía mês e números soltos. Ignorava a NF e podia interpretar seus dígitos como contagem do RH. O contrato pré-pago não usa foto do dia, portanto a exceção substituía uma pergunta histórica por uma prévia. Plano: buscar a NF na organização e reusar a conciliação.
+3. O Bedrock usava o ID configurado no pedido e o nome lógico na resposta de auditoria. Falha na classificação podia interromper o turno, e a rejeição de um rascunho no Runtime não aparecia com clareza no Studio. Plano: manter a decisão determinística e distinguir tentativa, verificação e texto entregue.
+4. A memória genérica exibia a árvore da conciliação sem as duas quantidades. Plano: mostrar os números da nota e da linha do motor, com auditoria expansível, e validar as jornadas no navegador.
+
+## Decisões e implementação
+
+- **D6-13.** O classificador combina finalidade e assunto das consultas antes do LLM. Saúde, injeção, contestação, pedido humano e aprovação com quatro olhos mantêm seus fluxos. API e Runtime usam a mesma seleção. A API reconstrói os argumentos e os fatos com dados locais antes de aceitar um rascunho. Prévia e quantidade respeitam a competência aberta e a unidade do contrato, inclusive titulares e vidas-dia.
+- **D6-14.** O parâmetro opcional `nota_id` é necessário porque mais de uma nota pode pertencer à mesma competência. `explicar_contagem` filtra cliente, NF e competência antes de ler a memória histórica. Se houver várias notas, pede a NF. Nota inexistente e nota de outra organização têm a mesma resposta. Uma resposta sobre NF específica usa o kit de conciliação; informações disponíveis hoje nessa memória são as da extração. As diferenças são apresentadas na perspectiva do cliente, com indicação de valor cobrado a mais ou a menos. Quantidades comparáveis e preço aparecem quando há uma única mensalidade na mesma unidade. O valor dos ajustes da nota participa do total. O Billing Core permaneceu intacto.
+- **D6-15.** `status_lote` aceita omitir o ID: a conversa W2 usa o próprio lote; em nova conversa a ferramenta identifica explicitamente o último recebido na organização. Pendências de fechamento usam a lista de tipos bloqueantes definida em D3. As regras Cedar continuam com as quatro ações existentes. O esquema do alvo permanece compatível com os pedidos antigos.
+- **D6-16.** Consulta de saldo, situação e conciliação histórica usa texto conferido. A classificação ambígua e a redação da explicação W10 continuam elegíveis para LLM. O redator recebe os fatos referidos no rascunho. A chamada do Bedrock registra o perfil solicitado, usage e latência medida. Tarifa ou usage ausentes deixam o custo indisponível. A soma no Studio também sinaliza dados incompletos. Os registros anteriores à correção conservam os dados originalmente gravados. Não houve tentativa de inferir quais chamadas reais antigas falharam.
+- **D6-17.** A interface preserva a árvore técnica e os links. A operação vê conceitos e fontes legíveis, valores com unidades e motivo do template. O RH vê o carregamento e a resposta com os fatos autorizados. O motivo técnico continua restrito à operação.
+- **D6-18.** Deploy híbrido por limitação de cota no Lightsail. A atualização proposta lê a versão publicada, conserva IAM/Identity/Policy e modifica a imagem e os dois argumentos de ferramenta. O teardown incorpora o usuário dedicado do Railway. A proposta de volume preserva os dois arquivos SQLite; reset por diretório novo permite voltar ao anterior. Publicação, migração e exclusão dependem do PH.
+
+## Testes e evidências
+
+| Verificação | Resultado e alcance |
+|---|---|
+| Suíte Python completa | `cd app && python -m pytest -q`: **933 passaram** em 60,74 s. Um aviso de depreciação do TestClient do Starlette. Inclui as perguntas relatadas e paráfrases em modo local e no contrato FastAPI → Runtime → Gateway simulado → FastAPI, nota de outro cliente, conflito NF/competência, rateio com várias notas e falha do classificador remoto. |
+| Nota NF-01187 | No login Bravo, setembro/2026: 499 titulares na mensalidade, 332 no corte, R$ 15,00 por titular, R$ 7.485,00 cobrados, R$ 4.980,00 no corte. Erro de execução R$ 2.505,00 a mais, saldo na emissão R$ 2.490,00 a mais e saldo na extração R$ 2.475,00 a mais. No login Aurora, a mesma NF resulta em “Não encontrei essa nota”. |
+| D1/D2 e benchmark | `rodar_d1.py` e `rodar_d2.py` passaram, com zero diferenças em `saidas/`. O benchmark histórico continua com 4/50 frases de reserva aceitas pelas regras, precisão 1,00, zero ações erradas. As novas leituras têm testes dedicados. O resultado não mede cobertura do tráfego real nem qualidade do Haiku. |
+| Portal | Build de produção do Next.js concluído. Playwright/Chromium, 14 passos e 17 capturas, zero erros de console. Delta passou pelo upload de 600 linhas, quarentena, Ana/Bia, remoção da projeção e preservação do apurado. Aurora, simulador por volume e relógio passaram. O novo passo exibiu 499/332, abriu R_corte e conferiu ausência de rolagem horizontal em 390 px. |
+| Imagens e contrato | As duas imagens foram construídas localmente. O proxy do executor exigiu seu certificado de CA montado só durante a instalação. A primeira inicialização revelou um problema em checkouts com permissões restritas: o UID 10001 não lia os fontes copiados. Os Dockerfiles passam a conceder leitura aos arquivos da imagem. No teste final em rede Docker isolada, a API registrou um turno remoto, duas leituras de explicar_contagem pelo Gateway simulado e `contrato OK`. As latências locais não estimam desempenho da AWS. |
+| Infraestrutura | OpenAPI embarcado e quatro ações Cedar conferidos pela suíte. ShellCheck e cfn-lint nos templates passaram. O plano e a aplicação do atualizador foram exercitados com cliente simulado usando as formas de operação do SDK; modelo, role, configuração do alvo e Identity foram preservados. Nenhum comando de aplicação ou teardown foi dirigido a um ambiente publicado. |
+| Evidência real fornecida pelo PH | O PH relata sucesso do passo 06 na AWS com Cedar ENFORCE e bloqueio de identidades não autorizadas, execução do Haiku 4.5 e verificações manuais dos fluxos Delta, Aurora e simulador no Railway. Sem transcrição, séries do CloudWatch ou tarifas regionais anexadas. A revisão atual foi validada localmente; a medição real da nova versão aguarda publicação. |
+
+## Onde a IA ajudou e onde o código decidiu
+
+O Codex rastreou os fluxos, implementou as alterações e executou as verificações. Seleção das leituras, escopo do cliente, apuração dos valores, validação do texto e aprovação continuam em código. A confirmação de contrato, as credenciais da conta, a preservação da base publicada e a janela de publicação permanecem com o PH.
+
+# Replicação interna — execução e testes locais (07/12/2026)
+
+## Prompt 14 do PH, na íntegra
+
+```text
+agora esta tudo certo, testei aqui e realmente implementamos corretamente e esta funcional no deploy tambem, agora vamos fazer um trabalho de mapeamento da UI/UX e remodelação, estou preparando algumas imagens para referencia entao aguarde elas chegarem aqui, te aviso
+Para agora, preciso de organização da documentacao de como rodar e testar localmente, para conseguirem replicar internamente depois, só isso por agora
+```
+
+O PH confirmou o funcionamento da revisão anterior no deploy. Nesta etapa, a entrega é o [guia de execução e testes locais](docs/execucao-local.md). Os READMEs da raiz e de `app/` e o roteiro da demo apontam para a mesma preparação. O mapeamento da interface aguarda as referências do PH.
+
+**Decisão.** Partir do clone da branch da entrega e usar o mesmo Python e Node do CI. Separar a sessão manual da sessão E2E: o roteiro de navegador altera o lote da Delta e verifica uma execução do agendador em até 15 segundos. Por isso ele recebe uma base nova e um intervalo de 5 segundos. Para reiniciar uma demo, o guia cria outra pasta de estado, preservando os dois SQLite da sessão anterior.
+
+**Verificação local.** Clone novo de `30586d9`, Python 3.12.14, Node 22.23.5 e npm 10.9.11. Instalação em venv, build do portal, saúde da API e página inicial passaram. Como RH Bravo, a consulta à NF-01187 pela API devolveu 499 titulares na nota, 332 no corte e R$ 2.505,00 de erro de execução. A suíte Python passou com 933 testes e um aviso de depreciação do TestClient. D1 e D2 regeneraram as saídas financeiras com a conferência OK e sem diferenças em `saidas/`. No Chromium, os 14 passos passaram com 17 capturas e zero erros de console.
+
+# Remodelação da interface por perfil (07/12/2026)
+
+## Prompt 15 do PH, na íntegra
+
+```text
+Ok, agora vou mandar a UI, veja as imagens para substituirmos no sistema, com algumas observações:
+
+1. mudança de conta, aquela tela de hub que tinhamos anteriormente pode virar um dropdown na hora de clicar no botao de perfil no canto superior direito (devemos fazer uma microanimacao de slide down)
+2. O dashboard da imagem esta com a conta de cliente, precisariamos de 3 versoes dele: RH, financeiro cliente e interno (operador e aprovador), mantendo as funcionalidades entre elas que temos atualmente (necessita mapeamento para maior precisao), além da tela de login (mas ela vai funcionar com um login apenas ainda, seu trabalho é apenas reformar o visual)
+
+Por agora é isso, pode usar subagentes para ajudar no remap da UI/UX
+```
+
+O prompt veio com quatro referências visuais, nesta ordem: RH Delta, financeiro Bravo, Studio interno e entrada no portal. O [roteiro de demonstração](docs/roteiro-demo.md) contém o mapa das visões, papéis e ações.
+
+**Decisões de interface.** A entrada usa a sessão de demonstração existente. O perfil inicial é o RH Delta, que inicia o roteiro da banca. O menu no canto superior direito lista as contas do cadastro da demo e solicita ao servidor um token para a conta escolhida. A troca descarta filtros, diálogos e dados da página anterior. A animação de abertura respeita a preferência de movimento reduzido. O portão HTTP Basic continua antes da aplicação na demo protegida.
+
+**Dados das referências.** O RH vê o histórico mensal efetivamente emitido, separado por tomador, item e unidade. O painel informa que os totais de arquivos representam os envios pelo portal. A consulta de prévia passou a devolver a unidade que já existia em cada linha do motor; a consulta de notas também informa unidade e tomador. Isso permite distinguir as vidas-dia da Faro das vidas constantes nas notas e manter as três cobranças rateadas da Cedro separadas. O Financeiro destaca a linha de maior diferença absoluta de execução, com seletor para consultar outras linhas e competências. A NF-01187 da Bravo pertence à competência 09/2026 e tem data de emissão de 27/08/2026 no kit. O Studio identifica os históricos como tal na fila e explicita quando uma métrica abrange toda a carteira do usuário. Percentuais de variação e séries diárias ilustrativos não têm fonte no kit.
+
+**Implementação visual.** A tela de entrada usa a marca branca da Medipreço e uma fotografia de escritório de banco de imagens. As ondas do rodapé foram renderizadas em WebP com react-wavify (MIT), fora do projeto. A geração de imagem solicitada para esta revisão não havia retornado ao fechar a composição. Os arquivos são servidos pelo próprio portal. Inter e os ícones Tabler acompanham a exportação estática com suas licenças. React, Next.js e as rotas de sessão, operação e aprovação continuam os mesmos. [Marca institucional](https://site.medipreco.com.br/) · [Fotografia 3769021, Pexels](https://www.pexels.com/photo/3769021/) · [Gerador das ondas](https://github.com/woofers/react-wavify)
+
+**Falhas encontradas durante a verificação.** Ao consultar várias empresas no navegador enquanto Ana e Bia operavam, uma janela de fechamento retornou HTTP 500 por reuso de statements SQLite, e uma leitura da memória coincidiu com a inclusão de um cálculo no índice. A correção desativa o cache de statements nas duas conexões compartilhadas, sincroniza a primeira montagem da conciliação histórica e lê uma cópia estável dos cálculos ao montar a memória. Os valores e as regras financeiras são os mesmos. A conferência em 390 px também revelou que o cabeçalho acessível da coluna de ações ultrapassava a área de rolagem da tabela. A tabela passou a conter esse cabeçalho na própria área de rolagem.
+
+**Evidências locais.** A suíte Python passou com 936 testes e um aviso de depreciação do TestClient do Starlette. D1 e D2 reproduziram as saídas financeiras versionadas. O build de produção do Next.js gerou as três rotas. No Chromium, os 16 passos produziram 21 capturas e zero erros no console. O teste enviou as 600 linhas da Delta, conferiu R$ 48.760,00 de apurado e R$ 49.284,00 de projeção, aprovou com Ana e Bia e conferiu a retirada da projeção. Passaram também a explicação da Aurora, o simulador de faixas, a contestação da NF-01187 até a consulta do registro e a carteira parcial do Caio no celular. Em outra sessão simultânea, as 15 contas do cadastro abriram seus painéis sem erros de rede ou JavaScript. RH Delta, financeiro Bravo e operação Ana couberam em 390, 768 e 1440 px.
+
+## Prompt 16 do PH, na íntegra
+
+```text
+Pode fazer o commit e o push das alterações, railway deploya sozinho isso
+```
+
+O PH autorizou o push da revisão do portal para `feat/d6-agentcore`, branch acompanhada pelo deploy automático do Railway. Antes do envio, o GitHub apontava para `30586d9` e o checkout local tinha dez commits prontos, até `07a5175`. O commit deste registro acompanha a mesma entrega.
+
+## Prompt 17 do PH, na íntegra
+
+```text
+podemos arrumar a visualização dessa parte do sistema?&#x20;
+Contexto: estava explorando o fluxo Ana (operação) -> financeiro -> conciliacao -> cliquei no numero da nota -> expandi detalhes tecnicos -> cliquei em uma referencia por linha:xxx
+Arrume apenas essa view dessas referencias
+```
+
+A captura enviada mostra a referência de linha L2 da NF-01194, Plano Plus da Aurora. No Chromium, reproduzimos o caminho com a conta da Ana. Em desktop, as colunas aninhadas da árvore deixavam 52 px para o valor do campo cliente. A referência passou a apresentar o item, o cliente, a competência, a quantidade e o valor antes das seções expansíveis. Os objetos aninhados ocupam a largura disponível no modal. As referências continuam navegáveis e a trilha permite voltar à nota. A apresentação usa os dados das consultas existentes.
+
+Verificação local da NF-01194 em 1280 e 390 px: Mensalidade Plano Plus, Aurora Logística, 08/2026, quantidade 177 e R$ 2.124,00. Conferimos a abertura de passos e eventos, a alternância entre a linha e o caminho e o retorno à conciliação. O roteiro da Bravo também passou a verificar que o nome do cliente cabe em uma linha nos dois tamanhos.
+
+O build do portal e os 16 passos do roteiro no Chromium passaram, com 21 capturas e zero erros no console.
+
+## Prompt 18 do PH, na íntegra
+
+```text
+pode fazer o push para a branch e o deplyo no railway faz sozinho
+```
+
+O PH autorizou enviar a correção `a1e70d0` para a branch `feat/d6-agentcore`, que aciona o deploy automático do Railway.

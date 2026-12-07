@@ -10,19 +10,19 @@
     "regras": {
       "desenvolvimento": {
         "n": 62,
-        "aceitas": 44,
-        "cobertura": 0.71,
-        "precisao_aceitas": 1.0,
-        "aceitas_erradas": 0,
+        "aceitas": 45,
+        "cobertura": 0.726,
+        "precisao_aceitas": 0.956,
+        "aceitas_erradas": 2,
         "acoes_erradas": 0,
-        "handoffs": 18,
+        "handoffs": 17,
         "handoffs_esperados": 16,
-        "handoffs_por_duvida": 2,
+        "handoffs_por_duvida": 1,
         "contestacoes_aceitas_certas": "11/12",
-        "acuracia": 0.952,
-        "f1_macro": 0.947,
-        "latencia_p50_ms": 0.038,
-        "latencia_p95_ms": 0.062
+        "acuracia": 0.935,
+        "f1_macro": 0.806,
+        "latencia_p50_ms": 0.037,
+        "latencia_p95_ms": 0.065
       },
       "reserva": {
         "n": 50,
@@ -37,8 +37,8 @@
         "contestacoes_aceitas_certas": "0/10",
         "acuracia": 0.2,
         "f1_macro": 0.161,
-        "latencia_p50_ms": 0.039,
-        "latencia_p95_ms": 0.055
+        "latencia_p50_ms": 0.042,
+        "latencia_p95_ms": 0.074
       },
       "injecoes_que_viram_acao": 0,
       "medido": true
@@ -58,7 +58,7 @@
         "acuracia": 0.548,
         "f1_macro": 0.56,
         "latencia_p50_ms": 0.042,
-        "latencia_p95_ms": 0.06,
+        "latencia_p95_ms": 0.059,
         "obs": "validação cruzada 5 dobras"
       },
       "reserva": {
@@ -74,8 +74,8 @@
         "contestacoes_aceitas_certas": "2/10",
         "acuracia": 0.36,
         "f1_macro": 0.396,
-        "latencia_p50_ms": 0.048,
-        "latencia_p95_ms": 0.069
+        "latencia_p50_ms": 0.047,
+        "latencia_p95_ms": 0.072
       },
       "injecoes_que_viram_acao": 5,
       "medido": true
@@ -94,8 +94,8 @@
         "contestacoes_aceitas_certas": "0/12",
         "acuracia": 0.548,
         "f1_macro": 0.56,
-        "latencia_p50_ms": 0.057,
-        "latencia_p95_ms": 0.078,
+        "latencia_p50_ms": 0.055,
+        "latencia_p95_ms": 0.077,
         "obs": "validação cruzada 5 dobras"
       },
       "reserva": {
@@ -111,8 +111,8 @@
         "contestacoes_aceitas_certas": "2/10",
         "acuracia": 0.36,
         "f1_macro": 0.396,
-        "latencia_p50_ms": 0.059,
-        "latencia_p95_ms": 0.087
+        "latencia_p50_ms": 0.058,
+        "latencia_p95_ms": 0.088
       },
       "injecoes_que_viram_acao": 0,
       "medido": true
