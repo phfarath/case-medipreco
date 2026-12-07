@@ -6,7 +6,10 @@ import { Memoria } from "@/components/Memoria";
 import {
   Botao, Erro, Estado, LegendaNaturezas, Modal, ModalTexto, Selo, SeloStatus, useAcao, useCarga,
 } from "@/components/ui";
-import { api, brl, data, dataHora, sair } from "@/lib/api";
+import { api, brl, data, dataHora } from "@/lib/api";
+import { PortalShell } from "@/components/PortalShell";
+import { VisaoOperacional, type AbaStudio } from "./VisaoOperacional";
+import "./studio.css";
 import { useUsuario } from "@/lib/sessao";
 import {
   CENARIOS_PAGAMENTO, type Ajuste, type Atividade, type CenarioPagamento, type ChamadaAgente, type Divergencia, type Fatura,
@@ -15,47 +18,59 @@ import {
 } from "@/lib/tipos";
 
 // Studio da Medipreço. Tudo é proposto por identificadores; nenhum campo de valor em dinheiro existe aqui.
-type Aba = "fila" | "operacoes" | "conversas" | "fechamentos" | "faturas" | "ajustes" | "conciliacao" | "simulador" | "agente";
-const ABAS: [Aba, string][] = [["fila", "Fila de trabalho"], ["operacoes", "Operações do agente"], ["conversas", "Conversas"],
-  ["fechamentos", "Fechamentos"], ["faturas", "Faturas e pagamentos"], ["ajustes", "Ajustes"], ["conciliacao", "Conciliação"],
-  ["simulador", "Simulador comercial"], ["agente", "Agente: uso e custo"]];
+const SECOES = [
+  { id: "visao", label: "Visão operacional", icone: "inicio", abas: [["visao", "Visão operacional"]] },
+  { id: "atendimento", label: "Atendimento", icone: "conversa", abas: [["conversas", "Conversas"], ["fila", "Fila de trabalho"]] },
+  { id: "aprovacoes", label: "Aprovações", icone: "escudo", abas: [["operacoes", "Operações do agente"], ["ajustes", "Ajustes"]] },
+  { id: "financeiro", label: "Financeiro", icone: "financeiro", abas: [["fechamentos", "Fechamentos"], ["faturas", "Faturas e pagamentos"], ["conciliacao", "Conciliação"]] },
+  { id: "comercial", label: "Comercial", icone: "comercial", abas: [["simulador", "Simulador comercial"]] },
+  { id: "agente", label: "Monitoramento do agente", icone: "monitor", abas: [["agente", "Agente: uso e custo"]] },
+] satisfies { id: string; label: string; icone: string; abas: [AbaStudio, string][] }[];
 
 type Ctx = { u: Usuario; org: string; contratos: string[]; versao: number; mudou: () => void; abrir: (r: string) => void;
   papel: (p: string) => boolean };
 
 export default function Studio() {
   const u = useUsuario();
-  const [org, setOrg] = useState("");
-  const [aba, setAba] = useState<Aba>("fila");
+  const [filtroOrg, setOrg] = useState("");
+  const [aba, setAba] = useState<AbaStudio>("visao");
   const [versao, setVersao] = useState(0);
   const [ref, setRef] = useState<string | null>(null);
-  useEffect(() => { if (u && !org) setOrg(u.orgs[0]?.org_id ?? ""); }, [u, org]);
+
   if (!u) return <main><p className="mudo" role="status">Carregando…</p></main>;
   if (!u.interno) return <main><p>Esta área é da Medipreço. <a href="/workspace/">Ir para o seu workspace</a></p></main>;
+
+  const org = filtroOrg || u.orgs[0]?.org_id || "";
+  const secao = SECOES.find((s) => s.abas.some(([id]) => id === aba))!;
+  function ir(proxima: AbaStudio, empresa?: string) {
+    if (empresa) setOrg(empresa);
+    setRef(null);
+    setAba(proxima);
+  }
 
   const ctx: Ctx = {
     u, org, versao, contratos: u.orgs.find((o) => o.org_id === org)?.contratos ?? [],
     mudou: () => setVersao((v) => v + 1), abrir: setRef, papel: (p) => (u.papeis as string[]).includes(p),
   };
   return (
-    <main>
-      <header className="topo">
-        <div><h1>Studio</h1><span className="mudo">{u.nome} · {u.papeis.join(", ")} · hoje nos dados: {data(u.hoje)}</span></div>
-        <div className="linha-acoes">
-          <select value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Empresa">
-            {u.orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.nome}</option>)}
-          </select>
-          <a href="/workspace/">Ver como o cliente</a>
-          <button onClick={sair}>Sair</button>
-        </div>
-      </header>
-      <nav className="abas">
-        {ABAS.map(([k, t]) => <button key={k} className={aba === k ? "ativa" : ""} onClick={() => setAba(k)}>{t}</button>)}
-      </nav>
+    <PortalShell usuario={u} titulo="Medipreço Studio" subtitulo="Operação, faturamento e atendimento com IA"
+      itens={SECOES} ativo={secao.id} onSelecionar={(id) => ir(SECOES.find((s) => s.id === id)!.abas[0][0])}
+      acoes={<div className="studio-contexto">
+        <select value={aba === "visao" ? filtroOrg : org} onChange={(e) => { setOrg(e.target.value); setRef(null); }} aria-label="Empresa">
+          {aba === "visao" && <option value="">Todas as empresas</option>}
+          {u.orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.nome}</option>)}
+        </select>
+        <a href="/workspace/">Ver como o cliente</a>
+      </div>}>
+      {secao.abas.length > 1 && <nav className="studio-subnav" aria-label={secao.label}>
+        {secao.abas.map(([id, titulo]) => <button key={id} aria-current={id === aba ? "page" : undefined}
+          onClick={() => ir(id)}>{titulo}</button>)}
+      </nav>}
+      {aba === "visao" && <VisaoOperacional usuario={u} filtro={filtroOrg} ir={ir} abrir={setRef} />}
       <Modal aberto={ref !== null} titulo="Memória de cálculo" aoFechar={() => setRef(null)}>
         {ref && <Memoria inicial={ref} />}
       </Modal>
-      {org && <>
+      {org && <div key={org}>
         {aba === "fila" && <Fila {...ctx} />}
         {aba === "operacoes" && <Operacoes {...ctx} />}
         {aba === "conversas" && <Conversas org={org} usuario={u} versao={versao} mudou={ctx.mudou} abrirRef={setRef} />}
@@ -65,8 +80,8 @@ export default function Studio() {
         {aba === "conciliacao" && <Conciliacao {...ctx} />}
         {aba === "simulador" && <Simulador {...ctx} />}
         {aba === "agente" && <Agente {...ctx} />}
-      </>}
-    </main>
+      </div>}
+    </PortalShell>
   );
 }
 
@@ -121,7 +136,7 @@ function Fila({ org, versao, mudou, abrir, papel }: Ctx) {
         )}</Estado>
       </div>
       <div className="painel">
-        <h2>Pendências (bloqueiam o fechamento quando abertas)</h2>
+        <h2>Pendências da empresa</h2>
         <Estado c={pend}>{(xs) => xs.length === 0 ? <p className="mudo">Nenhuma pendência aberta.</p> : (
           <table>
             <thead><tr><th>Quando</th><th>Tipo</th><th>Assunto</th><th>Detalhe</th><th /></tr></thead>
@@ -228,8 +243,8 @@ function Operacoes({ org, versao, mudou, abrir, papel, u }: Ctx) {
 }
 
 // ---------------------------------------------------------------- fechamentos: janela, bloqueios e quatro olhos
-function Fechamentos({ contratos, versao, mudou, abrir, papel }: Ctx) {
-  const [comp, setComp] = useState("2026-11");
+function Fechamentos({ contratos, versao, mudou, abrir, papel, u }: Ctx) {
+  const [comp, setComp] = useState(u.hoje?.slice(0, 7) ?? "");
   const fs = useCarga(() => api<Fechamento[]>("/api/studio/fechamentos").then((xs) => xs.filter((f) => contratos.includes(f.contrato_id))), [contratos, versao]);
   const a = useAcao();
   const [aviso, setAviso] = useState<string | null>(null);
