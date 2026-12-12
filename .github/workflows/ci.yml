@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     env:
       ARTEFATOS: ${{ github.workspace }}/artefatos
@@ -112,7 +112,7 @@ jobs:
   # Sem AWS e sem segredo real: chave e senha são sorteadas aqui. Prova que os Dockerfiles constroem, que o
   # contêiner do turno cumpre o contrato do Runtime e que a API publicada (com o portão) fala com ele.
   contrato-agentcore:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     defaults:
       run:
@@ -174,7 +174,7 @@ jobs:
 
   # D6: a infraestrutura passa no cfn-lint (com os esquemas de sa-east-1) e os scripts no shellcheck.
   infra-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
